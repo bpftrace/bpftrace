@@ -1477,6 +1477,22 @@ fentry:tcp_rcv_established
 ```
 
 
+### source_text
+
+Returns an expression's source text as a string.
+
+- `string source_text(any expression)`
+
+**compile time**
+
+The expression is not evaluated, but macro calls within it are still expanded.
+
+```bpftrace
+BEGIN { print(source_text(1 + 2)); }
+// Prints: 1 + 2
+```
+
+
 ### static_assert
 
 Assert something is true or fail the build.
