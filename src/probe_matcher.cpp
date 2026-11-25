@@ -588,20 +588,30 @@ std::vector<std::string> ProbeMatcher::get_probes_for_listing(
     return results;
   }
 
-  // Special case are location probes ("kprobe@file.c:line:col")
+  // Special case are location probes ("kprobe[:module]@file.c:line[:col]")
   // For now, we do not support wildcards in location probes so just check that
   // the location is attachable to.
-  if (parts[0].find('@') != std::string::npos) {
-    auto probetype_parts = util::split_string(parts[0], '@');
-    if (probetype_parts.size() == 2 &&
-        probetype(probetype_parts[0]) == ProbeType::kprobe) {
-      parts[0] = probetype_parts[0];
-      parts.insert(parts.begin() + 1, { "@", probetype_parts[1] });
-      if (is_source_location_traceable(parts)) {
+  if (auto at = pattern.find('@'); at != std::string::npos) {
+    auto prefix = pattern.substr(0, at);
+    auto colon = prefix.find(':');
+    std::vector<std::string> location{ prefix.substr(0, colon) };
+    if (colon != std::string::npos) {
+      location.push_back(prefix.substr(colon + 1));
+    }
+    if (probetype(location[0]) == ProbeType::kprobe &&
+        location.back().find(':') == std::string::npos) {
+      location.emplace_back("@");
+      for (auto& part : util::split_string(pattern.substr(at + 1), ':')) {
+        location.push_back(std::move(part));
+      }
+      if (is_source_location_traceable(location)) {
         results.push_back(pattern);
       }
+      return results;
     }
-    return results;
+    if (colon == std::string::npos) {
+      return results;
+    }
   }
 
   // Build the search input from remaining parts.

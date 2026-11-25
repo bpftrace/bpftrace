@@ -21,17 +21,6 @@
 
 namespace bpftrace::ast {
 
-static bool source_kprobe_has_module(const std::vector<std::string> &parts)
-{
-  if (parts.size() != 5 && parts.size() != 6)
-    return false;
-  if (parts[2].empty() || parts[3].empty())
-    return false;
-  if (util::to_uint(parts[3]))
-    return false;
-  return parts[2].find('/') == std::string::npos;
-}
-
 namespace {
 
 class SourceLocationParseError : public ErrorInfo<SourceLocationParseError> {
@@ -58,20 +47,20 @@ char SourceLocationParseError::ID;
 Result<ProbeLocation> parse_source_location(
     const std::vector<std::string> &parts)
 {
-  const bool module_qualified = source_kprobe_has_module(parts);
+  const bool module_qualified = parts.size() > 2 && parts[2] == "@";
   const size_t file_idx = module_qualified ? 3 : 2;
-  const size_t expected_parts = module_qualified ? 5 : 4;
 
-  if ((parts.size() != expected_parts && parts.size() != expected_parts + 1) ||
-      parts[file_idx].empty() || parts[file_idx + 1].empty()) {
+  if ((parts.size() != file_idx + 2 && parts.size() != file_idx + 3) ||
+      (module_qualified && parts[1].empty()) || parts[file_idx].empty() ||
+      parts[file_idx + 1].empty()) {
     return make_error<SourceLocationParseError>(
         "Invalid kprobe arguments, expected format: "
-        "kprobe@[MODULE:]FILE:LINE[:COL]");
+        "kprobe[:MODULE]@FILE:LINE[:COL]");
   }
 
   ProbeLocation location{
     .source_file = parts[file_idx],
-    .kernel_module = module_qualified ? parts[2] : "",
+    .kernel_module = module_qualified ? parts[1] : "",
     .line_num = 0,
     .col_num = 0,
   };
@@ -724,8 +713,9 @@ AttachPointParser::State AttachPointParser::kprobe_parser(bool allow_offset,
 {
   auto num_parts = parts_.size();
   // kprobe attached by source code location
-  // (kprobe@[module:]source_file:line[:col])
-  const bool source_location = num_parts > 1 && parts_[1] == "@";
+  // (kprobe[:module]@source_file:line[:col])
+  const bool source_location = (num_parts > 1 && parts_[1] == "@") ||
+                               (num_parts > 2 && parts_[2] == "@");
   if (!source_location && num_parts != 2 && num_parts != 3) {
     if (ap_->ignore_invalid)
       return SKIP;

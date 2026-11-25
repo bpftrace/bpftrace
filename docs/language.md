@@ -1435,7 +1435,7 @@ fexit:fget {
 * `kprobe[:module]:fn`
 * `kprobe[:module]:fn+offset`
 * `kprobe:addr`
-* `kprobe@[module:]file:line[:col]`
+* `kprobe[:module]@file:line[:col]`
 * `kretprobe[:module]:fn`
 * `kretprobe:addr`
 
@@ -1536,12 +1536,12 @@ kprobe@fs/open.c:1077
 }
 ```
 
-The same source path can occur in more than one kernel module. Prefix the
-location with a module name to select one of them, using `vmlinux` for the
-kernel itself.
+The same source path can occur in more than one kernel module. Put a module
+name before the `@` to select one of them, using `vmlinux` for the kernel
+itself.
 
 ```bpftrace
-kprobe@my_module:main.c:42
+kprobe:my_module@main.c:42
 {
   printf("0x%lx\n", reg("ip"));
   exit();
