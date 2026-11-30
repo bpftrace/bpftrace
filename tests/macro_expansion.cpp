@@ -168,6 +168,67 @@ TEST(macro_expansion, misc)
   test("macro add3(x) { x + add5(x) } begin { print(add3(1)); }");
 }
 
+TEST(macro_expansion, source_text)
+{
+  test("begin { print(__source_text(1 + 2)); }", R"(print("1 + 2"))");
+  test("begin { print(__source_text(\n1 +\n2)); }", R"(print("1 +\n2"))");
+  test("begin { print(__source_text(missing(++$x))); }",
+       R"bt(print("missing(++$x)"))bt");
+
+  test_error("begin { __source_text(); }",
+             "__source_text() expects one argument");
+  test_error("begin { __source_text(1, 2); }",
+             "__source_text() expects one argument");
+}
+
+TEST(macro_expansion, source_text_stdlib)
+{
+  test("begin { print(source_text(1 + 2)); }", R"("1 + 2")");
+  test("macro value() { 1 } begin { print(source_text(value())); }",
+       R"bt("value()")bt");
+  test_error(
+      "macro recursive() { recursive(); } "
+      "begin { print(source_text(recursive())); }",
+      "Recursive macro call detected. Call chain: recursive > recursive");
+}
+
+TEST(macro_expansion, source_text_argument_spans)
+{
+  test("begin { print(__source_text((1 + 2) * 3 == 8)); }",
+       R"bt(print("(1 + 2) * 3 == 8"))bt");
+  test("begin { print(__source_text((uint8)256)); }",
+       R"bt(print("(uint8)256"))bt");
+}
+
+TEST(macro_expansion, source_text_macro_arguments)
+{
+  test("macro text(x) { __source_text(x) } "
+       "begin { print(text(1 + 2)); }",
+       R"("1 + 2")");
+  test("macro value() { 1 } macro text(x) { __source_text(x) } "
+       "begin { print(text(value())); }",
+       R"bt("value()")bt");
+  test("macro text(x) { __source_text(x) } "
+       "macro forward(x) { text(x) } begin { print(forward(1 + 2)); }",
+       R"("1 + 2")");
+  test("macro text(x) { __source_text(x) } "
+       "begin { print(text(text(1 + 2))); }",
+       R"bt("text(1 + 2)")bt");
+  test("macro text(unused, x) { __source_text(x) } "
+       "begin { print(text(0,\n typeof(uint8))); }",
+       R"bt("typeof(uint8)")bt");
+  test("macro text($v) { __source_text($v) } "
+       "begin { $value = 1; print(text($value)); }",
+       R"("$value")");
+  test("macro text($v) { __source_text($v) } "
+       "macro forward($v) { text($v) } "
+       "begin { $value = 1; print(forward($value)); }",
+       R"("$value")");
+  test("macro text(@m) { __source_text(@m) } "
+       "begin { @value = 1; print(text(@value)); }",
+       R"("@value")");
+}
+
 TEST(macro_expansion, overloading)
 {
   // Check for overloading against types.
