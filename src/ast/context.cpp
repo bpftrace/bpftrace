@@ -23,15 +23,22 @@ ASTSource::ASTSource(std::string &&filename, std::string &&input)
 
 std::string ASTSource::read(const SourceLocation &loc)
 {
+  if (static_cast<size_t>(loc.end.line) > lines_.size()) {
+    return {};
+  }
+
   std::stringstream ss;
   for (int line = loc.begin.line; line <= loc.end.line; line++) {
+    if (line != loc.begin.line) {
+      ss << '\n';
+    }
     auto &srcline = lines_[line - 1];
     if (line == loc.begin.line && line == loc.end.line) {
       ss << srcline.substr(loc.begin.column - 1,
                            loc.end.column - loc.begin.column);
     } else if (line == loc.begin.line) {
       ss << srcline.substr(loc.begin.column - 1);
-    } else if (line < loc.end.line - 1) {
+    } else if (line < loc.end.line) {
       ss << srcline;
     } else {
       ss << srcline.substr(0, loc.end.column - 1);

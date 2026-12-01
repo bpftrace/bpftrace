@@ -35,17 +35,7 @@ std::string SourceLocation::source_text() const
     return {};
   }
 
-  size_t start = 0;
-  for (int line = 1; line < begin.line; ++line) {
-    start += source_->lines_.at(line - 1).size() + 1;
-  }
-  size_t finish = start;
-  for (int line = begin.line; line < end.line; ++line) {
-    finish += source_->lines_.at(line - 1).size() + 1;
-  }
-  start += begin.column - 1;
-  finish += end.column - 1;
-  return source_->contents.substr(start, finish - start);
+  return source_->read(*this);
 }
 
 std::ostream &operator<<(std::ostream &out, const SourceLocation &loc)
