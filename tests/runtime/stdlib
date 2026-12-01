@@ -1,7 +1,16 @@
 NAME assert_macro
 PROG BEGIN { assert(false, "My error message"); }
-EXPECT_REGEX stdlib/base\.bt:[0-9]+:5-37: ERROR: assert failed: My error message
+EXPECT_REGEX stdlib/base\.bt:[0-9]+:5-40: ERROR: Assertion failed: My error message
 WILL_FAIL
+
+NAME assert_default_message
+PROG BEGIN { assert(1 == 2); }
+EXPECT_REGEX stdlib/base\.bt:[0-9]+:5-40: ERROR: Assertion failed: 1 == 2
+RETURN_CODE 1
+
+NAME assert_condition_evaluated_once
+PROG BEGIN { $x = 0; assert(++$x == 1); assert($x == 1); exit(); }
+EXPECT_REGEX_NONE ERROR
 
 NAME source_text_does_not_evaluate
 PROG BEGIN { $x = 0; printf("%s:%d\n", source_text(++$x), $x); exit(); }

@@ -10,6 +10,8 @@ and this project adheres to
 
 #### Breaking Changes
 #### Added
+- `assert()` and `static_assert()` show source text if used without an explicit message
+  - [#5451](https://github.com/bpftrace/bpftrace/pull/5451)
 - stdlib: Add `source_text()` to obtain expression source text without evaluating it.
   - [#5460](https://github.com/bpftrace/bpftrace/pull/5460)
 - Allow access to individual fields (.count, .total, .avg) of `stats_t` created by `stats()`
