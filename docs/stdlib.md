@@ -52,7 +52,27 @@ kernel yields `arm`.
 
 Terminates the script with an error code if a condition is false.
 
+- `void assert(bool condition)`
 - `void assert(bool condition, string message)`
+
+When no message is supplied, the condition's original source text is used
+as the message. The condition is evaluated once.
+
+```bpftrace
+fentry:vmlinux:gro_receive_skb { assert(args.skb.len < 128) }
+/*
+ * Sample output:
+ * Attached 1 probe
+ * stdlib/base.bt:46:5-40: ERROR: Assertion failed: args.skb.len < 128
+ * stdlib/base.bt:40:3-34: ERROR: expanded from
+ *   assert(cond, source_text(cond));
+ *   ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+ * stdin:1:34-60: ERROR: expanded from
+ * fentry:vmlinux:gro_receive_skb { assert(args.skb.len < 128) }
+ *                                  ~~~~~~~~~~~~~~~~~~~~~~~~~~
+ */
+```
+
 
 ### assert_str
 
@@ -1497,9 +1517,25 @@ BEGIN { print(source_text(1 + 2)); }
 
 Assert something is true or fail the build.
 
+- `void static_assert(bool condition)`
 - `void static_assert(bool condition, string msg)`
 
 **compile time**
+
+When no message is supplied, the condition's source text is included in the error.
+
+```bpftrace
+BEGIN { static_assert(1 == 2) }
+/*
+ * Sample output:
+ * stdlib/meta.bt:60:5-59: ERROR: Static assertion failed: 1 == 2
+ *     fail("Static assertion failed: %s", source_text(cond));
+ *     ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+ * stdin:1:9-30: ERROR: expanded from
+ * BEGIN { static_assert(1 == 2) }
+ *         ~~~~~~~~~~~~~~~~~~~~~
+ */
+```
 
 
 ### str

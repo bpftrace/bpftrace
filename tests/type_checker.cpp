@@ -2059,6 +2059,40 @@ TEST_F(TypeCheckerTest, unop_increment_decrement)
   test("kprobe:f { --true; }", Error{});
 }
 
+TEST_F(TypeCheckerTest, assert)
+{
+  test("begin { assert(true); }");
+  test("begin { assert(1); }");
+  test("begin { $x = 1; assert($x); }");
+  test("begin { assert(\"invalid condition\"); }", Error{});
+  test("begin { assert(); }", Error{});
+}
+
+TEST_F(TypeCheckerTest, static_assert)
+{
+  test("begin { static_assert(true); }");
+  test("begin { static_assert(1); }");
+  test("begin { static_assert(6 / 3 == 2); }");
+  test("begin { static_assert(1 == 2); }",
+       Error{ "ERROR: Static assertion failed: 1 == 2" });
+  test("begin { static_assert(6 / 3 == 1); }",
+       Error{ "ERROR: Static assertion failed: 6 / 3 == 1" });
+  test(R"(begin { static_assert("%s" == "%d"); })",
+       Error{ R"(ERROR: Static assertion failed: "%s" == "%d")" });
+  test("macro check(cond) { static_assert(cond); } "
+       "begin { check(1 + 2 == 4); }",
+       Error{ "ERROR: Static assertion failed: 1 + 2 == 4" });
+  test("begin { $x = 1; static_assert($x == 1); }", Error{});
+  test("begin { static_assert((1 + 2) * 3 == 8); }",
+       Error{ "ERROR: Static assertion failed: (1 + 2) * 3 == 8" });
+
+  test(R"(begin { static_assert(true, "custom message"); })");
+  test(R"(begin { static_assert(false, "custom message"); })",
+       Error{ "ERROR: custom message" });
+  test(R"(begin { static_assert(false, "100%% failed"); })",
+       Error{ "ERROR: 100% failed" });
+}
+
 TEST_F(TypeCheckerTest, printf_errorf_warnf)
 {
   std::vector<std::string> funcs = { "printf", "errorf", "warnf" };
