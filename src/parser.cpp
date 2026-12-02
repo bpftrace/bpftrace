@@ -3452,6 +3452,7 @@ bool Parser::is_builtin(std::string_view name)
     "__builtin_elf_is_exe",
     "__builtin_func",
     "__builtin_is_literal",
+    "__builtin_is_little_endian",
     "__builtin_kfunc_allowed",
     "__builtin_kfunc_exist",
     "__builtin_ncpus",

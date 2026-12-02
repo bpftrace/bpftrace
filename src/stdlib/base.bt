@@ -757,6 +757,18 @@ macro ncpus()
 //  */
 // ```
 
+// :summary Converts a 16-bit integer from network byte order to host byte order.
+// :variant uint16 ntohs(uint16 n)
+//
+// ```bpftrace
+// fentry:tcp_connect { print(ntohs(args.sk.__sk_common.skc_dport)); }
+// ```
+macro ntohs(n)
+{
+  let $value : uint16 = n;
+  __builtin_is_little_endian ? bswap($value) : $value
+}
+
 // :summary Converts an IPv4 or IPv6 address to its text representation.
 // :function ntop
 // :variant inet ntop([int64 af, ] int addr)

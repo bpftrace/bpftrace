@@ -74,8 +74,7 @@ kprobe:tcp_set_state
   if ($newstate == TCP_CLOSE && @birth[$sk]) {
     $delta_ms = (nsecs - @birth[$sk]) / 1e6;
     $lport = $sk.__sk_common.skc_num;
-    $dport = $sk.__sk_common.skc_dport;
-    $dport = bswap($dport);
+    $dport = ntohs($sk.__sk_common.skc_dport);
     $tp = (struct tcp_sock*)$sk;
     $pid = @skpid[$sk];
     $comm = @skcomm[$sk];

@@ -19,3 +19,15 @@ test:bitwise_not
     return 1;
   }
 }
+
+test:ntohs
+{
+  $wire = "\x01\xbb";
+  $port = ntohs(*((uint16*)(&$wire)));
+  if ($port != 443 || sizeof($port) != 2) {
+    return 1;
+  }
+  if (ntohs(0) != 0 || ntohs(65535) != 65535) {
+    return 1;
+  }
+}
