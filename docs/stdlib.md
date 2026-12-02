@@ -2080,8 +2080,8 @@ Records values in a logarithmic histogram.
 
 * `hist_t hist(int64 n[, int k])`
 
-Create a log2 histogram of `n` using $2^k$ buckets per power of 2,
-0 &lt;= k &lt;= 5, defaults to 0.
+Each power of two is split into 2<sup>k</sup> buckets.
+The optional `k` ranges from 0 to 5 and defaults to 0.
 
 ```bpftrace
 kretprobe:vfs_read {
