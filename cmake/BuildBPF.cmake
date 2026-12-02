@@ -94,9 +94,9 @@ function(bpf NAME)
     COMMAND cmake -E env LLVM_OBJCOPY=${LLVM_OBJCOPY} ${PAHOLE} -J ${CMAKE_CURRENT_BINARY_DIR}/${ARG_OBJECT}
     VERBATIM
   )
-  # You should never depend on the output of a custom command more than once.
-  # Therefore, we define an intermediate target for the object, and depend on
-  # this instead. See [1].
+  # You should never depend on the output of a custom command more than once
+  # without also depending on a target that builds it. Therefore, we define an
+  # intermediate target for the object, and depend on this as well. See [1].
   # [1] https://discourse.cmake.org/t/how-to-avoid-parallel-build-race-conditions/727
   add_custom_target(
     ${NAME}_gen_object
@@ -106,7 +106,7 @@ function(bpf NAME)
   if (DEFINED ARG_BINARY)
     add_custom_command(
       OUTPUT ${ARG_BINARY}
-      DEPENDS ${ARG_SOURCE} ${NAME}_gen_object
+      DEPENDS ${ARG_OBJECT} ${NAME}_gen_object
       COMMAND ${GCC} -g -o ${CMAKE_CURRENT_BINARY_DIR}/${ARG_BINARY} ${CMAKE_CURRENT_BINARY_DIR}/${ARG_OBJECT}
       COMMAND cmake -E env LLVM_OBJCOPY=${LLVM_OBJCOPY} ${PAHOLE} -J ${CMAKE_CURRENT_BINARY_DIR}/${ARG_BINARY}
       VERBATIM
@@ -117,7 +117,7 @@ function(bpf NAME)
   if (DEFINED ARG_BTF)
     add_custom_command(
       OUTPUT ${ARG_BTF}
-      DEPENDS ${ARG_SOURCE} ${NAME}_gen_object
+      DEPENDS ${ARG_OBJECT} ${NAME}_gen_object
       # See above re: the use of the `gcc`-compiled object, ignoring the binary.
       COMMAND ${LLVM_OBJCOPY} --dump-section .BTF=${CMAKE_CURRENT_BINARY_DIR}/${ARG_BTF} ${CMAKE_CURRENT_BINARY_DIR}/${ARG_OBJECT} /dev/null
       VERBATIM
@@ -128,7 +128,7 @@ function(bpf NAME)
   if (DEFINED ARG_FUNCTIONS)
     add_custom_command(
       OUTPUT ${ARG_FUNCTIONS}
-      DEPENDS ${ARG_SOURCE} ${NAME}_gen_object
+      DEPENDS ${ARG_OBJECT} ${NAME}_gen_object
       COMMAND ${NM} ${CMAKE_CURRENT_BINARY_DIR}/${ARG_OBJECT} | ${AWK} -v ORS=\\\\n "$2 == \"T\" { print $3 }" > ${CMAKE_CURRENT_BINARY_DIR}/${ARG_FUNCTIONS}
       VERBATIM
     )
