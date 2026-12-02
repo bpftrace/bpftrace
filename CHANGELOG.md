@@ -55,6 +55,8 @@ and this project adheres to
 #### Deprecated
 #### Removed
 #### Fixed
+- Avoid address space mismatch warnings when comparing values from kernel and user memory.
+  - [#5470](https://github.com/bpftrace/bpftrace/pull/5470)
 - Resolve fields in anonymous userspace structs and unions from DWARF debug information.
   - [#5463](https://github.com/bpftrace/bpftrace/pull/5463)
 - Resolve source location probes to the compilation unit built from the file, not a unit that includes it.
