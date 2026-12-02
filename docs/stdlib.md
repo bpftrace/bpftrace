@@ -567,6 +567,16 @@ Determine whether the given expression is an array.
 
 - `bool is_array(any expression)`
 
+### is_big_endian
+
+Returns true if the host stores integers in big endian byte order.
+
+- `bool is_big_endian()`
+- `bool is_big_endian`
+
+**compile time**
+
+
 ### is_err
 
 Checks whether a pointer encodes a kernel error.

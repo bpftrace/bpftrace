@@ -1,3 +1,4 @@
+#include <bit>
 #include <optional>
 
 #include "arch/arch.h"
@@ -105,6 +106,10 @@ private:
       std::stringstream ss;
       ss << bpftrace::arch::current();
       return ast_.make_node<String>(loc, ss.str());
+    }
+    if (ident == "__builtin_is_big_endian") {
+      return ast_.make_node<Boolean>(loc,
+                                     std::endian::native == std::endian::big);
     }
     if (ident == "__builtin_safe_mode") {
       return ast_.make_node<Boolean>(loc, bpftrace_.safe_mode_);
