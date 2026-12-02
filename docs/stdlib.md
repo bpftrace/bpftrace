@@ -490,6 +490,9 @@ Name of the current function being traced (kprobes,uprobes,fentry).
 - `usym_t func()`
 - `usym_t func`
 
+If the [show_modules](./language.md#show_modules) config variable is set, the name in kernel probes is prefixed with the kernel module that the function belongs to, e.g. `vmlinux:vfs_read`.
+
+
 ### getopt
 
 Reads a named command-line option.
@@ -804,6 +807,8 @@ kprobe:do_nanosleep
 }
 // Prints: do_nanosleep
 ```
+
+If the [show_modules](./language.md#show_modules) config variable is set, the name is prefixed with the kernel module that the function belongs to, e.g. `vmlinux:do_nanosleep`.
 
 
 ### leader_comm
