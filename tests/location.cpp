@@ -82,6 +82,12 @@ TEST(Location, source_text_without_source)
   EXPECT_EQ(ast::SourceLocation().source_text(), "");
 }
 
+TEST(Location, source_text_empty_source)
+{
+  ast::ASTContext ast("testfile", "");
+  EXPECT_EQ(ast::SourceLocation(ast.source()).source_text(), "");
+}
+
 TEST(Location, source_text_multiple_lines)
 {
   ast::ASTContext ast("testfile", "one\ntwo\nthree\nfour");
