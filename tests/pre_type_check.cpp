@@ -575,6 +575,9 @@ TEST(CallPreCheck, nargs)
 
   // ksym
   test("kprobe:f { ksym(arg0); }");
+  test("kprobe:f { ksym(arg0, true); }");
+  test("kprobe:f { ksym(arg0, true, 1); }",
+       "ksym() takes up to 2 arguments (3 provided)");
 
   // usym
   test("kprobe:f { usym(arg0); }");
@@ -641,6 +644,7 @@ TEST(CallPreCheck, nargs)
     { "cat();",       "cat" },
     { "errorf();",    "errorf" },
     { "@x = hist();", "hist" },
+    { "ksym();",      "ksym" },
     { "ntop();",      "ntop" },
     { "printf();",    "printf" },
     { "str();",       "str" },
@@ -659,7 +663,6 @@ TEST(CallPreCheck, nargs)
     { "bswap();",                "bswap" },
     { "__builtin_uaddr();",      "__builtin_uaddr" },
     { "kaddr();",                "kaddr" },
-    { "ksym();",                 "ksym" },
     { "macaddr();",              "macaddr" },
     { "@x = max();",             "max" },
     { "@x = min();",             "min" },

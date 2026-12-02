@@ -100,7 +100,7 @@ Result<output::Primitive> format(BPFtrace &bpftrace,
           num_frames, raw_stack, pid, probe_id, true, type.stack_type, 8);
     }
     case Type::ksym_t: {
-      return bpftrace.resolve_ksym(value.bitcast<uint64_t>());
+      return bpftrace.resolve_ksym(value.bitcast<uint64_t>(), type.show_module);
     }
     case Type::usym_t: {
       return bpftrace.resolve_usym(value.bitcast<uint64_t>(),

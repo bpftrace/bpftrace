@@ -1470,6 +1470,20 @@ TEST_F(TypeCheckerTest, call_ksym)
   test("kprobe:f { ksym(arg0); }");
   test("kprobe:f { @x = ksym(arg0); }");
   test("kprobe:f { ksym(\"hello\"); }", Error{});
+
+  test("kprobe:f { ksym(arg0, true); }");
+  test("kprobe:f { ksym(arg0, false); }");
+  test("kprobe:f { @x = ksym(arg0, true); }");
+  test("kprobe:f { @x = ksym(arg0); @x = ksym(arg1, false); }");
+  test("kprobe:f { ksym(arg0, 1); }",
+       Error{ "ksym() expects a bool literal (int provided)" });
+  test("kprobe:f { $x = true; ksym(arg0, $x); }",
+       Error{ "ksym() expects a bool literal (bool provided)" });
+  test("kprobe:f { @x = ksym(arg0); @x = ksym(arg1, true); }", Error{ R"(
+stdin:1:29-50: ERROR: Type mismatch for @x: trying to assign value of type 'ksym_module_t' when map already has a type 'ksym_t'
+kprobe:f { @x = ksym(arg0); @x = ksym(arg1, true); }
+                            ~~~~~~~~~~~~~~~~~~~~~
+)" });
 }
 
 TEST_F(TypeCheckerTest, call_usym)

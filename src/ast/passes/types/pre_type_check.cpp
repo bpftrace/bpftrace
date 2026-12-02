@@ -311,7 +311,7 @@ const std::map<std::string, nargs_spec> CALL_NARGS = {
   { "kaddr",          { .min_args=1, .max_args=1 } },
   { "kptr",           { .min_args=1, .max_args=1 } },
   { "kstack",         { .min_args=0, .max_args=2 } },
-  { "ksym",           { .min_args=1, .max_args=1 } },
+  { "ksym",           { .min_args=1, .max_args=2 } },
   { "lhist",          { .min_args=6, .max_args=6 } },
   { "macaddr",        { .min_args=1, .max_args=1 } },
   { "max",            { .min_args=3, .max_args=3 } },

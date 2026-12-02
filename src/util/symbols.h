@@ -1,6 +1,7 @@
 #pragma once
 
 #include <cstdint>
+#include <istream>
 #include <map>
 #include <optional>
 #include <set>
@@ -108,5 +109,17 @@ struct KallsymsEntry {
 std::pair<std::string_view, std::string_view> split_kallsyms_module(
     std::string_view symbol);
 std::optional<KallsymsEntry> parse_kallsyms_line(std::string_view line);
+
+// Where a run of symbols that /proc/kallsyms lists under the same kernel
+// module starts. kernel_module is empty for the kernel image.
+struct KallsymsModuleRange {
+  uint64_t start = 0;
+  std::string kernel_module;
+};
+
+std::vector<KallsymsModuleRange> parse_kallsyms_modules(std::istream &kallsyms);
+std::optional<std::string_view> find_kallsyms_module(
+    const std::vector<KallsymsModuleRange> &ranges,
+    uint64_t address);
 
 } // namespace bpftrace::util

@@ -75,6 +75,7 @@ TEST(types, to_str)
 
   EXPECT_EQ(to_str(CreateTimestamp()), "timestamp");
   EXPECT_EQ(to_str(CreateKSym()), "ksym_t");
+  EXPECT_EQ(to_str(CreateKSym(true)), "ksym_module_t");
   EXPECT_EQ(to_str(CreateUSym()), "usym_t");
   EXPECT_EQ(to_str(CreateUsername()), "username_t");
   EXPECT_EQ(to_str(CreateTimestampMode()), "timestamp_mode");

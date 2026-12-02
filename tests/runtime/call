@@ -341,6 +341,18 @@ EXPECT do_nanosleep
 ARCH ppc64|ppc64le
 AFTER ./testprogs/syscall nanosleep 1e8
 
+NAME ksym vmlinux module name
+PROG begin { printf("%s\n", ksym(kaddr("do_nanosleep"), true)); @[ksym(kaddr("do_nanosleep"), true)] = 1; exit() }
+EXPECT vmlinux:do_nanosleep
+EXPECT @[vmlinux:do_nanosleep]: 1
+TIMEOUT 5
+
+NAME ksym kernel module name
+PROG begin { print(ksym(kaddr("nf_tables:nft_register_chain_type"), true)); exit() }
+EXPECT nf_tables:nft_register_chain_type
+TIMEOUT 5
+REQUIRES awk '$3 == "nft_register_chain_type" && $4 == "[nf_tables]" { found = 1 } END { exit !found }' /proc/kallsyms
+
 NAME system
 RUN {{BPFTRACE}} --unsafe -e 'i:ms:100 { system("echo 'ok_system'"); exit();}'
 EXPECT ok_system

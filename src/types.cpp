@@ -103,10 +103,11 @@ std::string typestr(const SizedType &type)
     case Type::avg_t:
     case Type::stats_t:
       return (type.is_signed_ ? "" : "u") + typestr(type.GetTy());
+    case Type::ksym_t:
+      return type.show_module ? "ksym_module_t" : typestr(type.GetTy());
     case Type::count_t:
     case Type::mac_address:
     case Type::timestamp:
-    case Type::ksym_t:
     case Type::usym_t:
     case Type::username_t:
     case Type::timestamp_mode:
@@ -152,6 +153,10 @@ bool SizedType::IsCompatible(const SizedType &t) const
   }
 
   if (IsStack() && stack_type != t.stack_type) {
+    return false;
+  }
+
+  if (IsKsymTy() && show_module != t.show_module) {
     return false;
   }
 
@@ -253,6 +258,12 @@ std::strong_ordering SizedType::operator<=>(const SizedType &t) const
   if (IsStack()) {
     if (auto cmp = stack_type <=> t.stack_type; cmp != 0)
       return cmp;
+  }
+
+  if (IsKsymTy()) {
+    if (auto cmp = show_module <=> t.show_module; cmp != 0) {
+      return cmp;
+    }
   }
 
   if (auto cmp = GetSize() <=> t.GetSize(); cmp != 0)
@@ -549,9 +560,11 @@ SizedType CreateUSym()
   return st;
 }
 
-SizedType CreateKSym()
+SizedType CreateKSym(bool show_module)
 {
-  return { Type::ksym_t, 8 };
+  auto st = SizedType(Type::ksym_t, 8);
+  st.show_module = show_module;
+  return st;
 }
 
 SizedType CreateBuffer(size_t size)

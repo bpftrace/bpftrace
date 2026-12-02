@@ -1245,10 +1245,20 @@ std::string BPFtrace::format_timestamp(
   return timestr;
 }
 
-std::string BPFtrace::resolve_ksym(uint64_t addr)
+static std::string kallsyms_module_name(std::string_view kernel_module)
+{
+  return kernel_module.empty() ? "vmlinux" : std::string(kernel_module);
+}
+
+std::string BPFtrace::resolve_ksym(uint64_t addr, bool show_module)
 {
   auto syms = resolve_ksym_stack(addr, false, false, false);
   assert(syms.size() == 1);
+  if (show_module) {
+    if (auto kernel_module = ksyms_.resolve_module(addr)) {
+      return kallsyms_module_name(*kernel_module) + ":" + syms.front();
+    }
+  }
   return syms.front();
 }
 
@@ -1258,11 +1268,6 @@ std::vector<std::string> BPFtrace::resolve_ksym_stack(uint64_t addr,
                                                       bool show_debug_info)
 {
   return ksyms_.resolve(addr, show_offset, perf_mode, show_debug_info);
-}
-
-static std::string kallsyms_module_name(std::string_view kernel_module)
-{
-  return kernel_module.empty() ? "vmlinux" : std::string(kernel_module);
 }
 
 std::optional<KernelSymbol> BPFtrace::resolve_kname(

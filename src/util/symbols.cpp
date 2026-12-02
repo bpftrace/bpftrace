@@ -1,3 +1,4 @@
+#include <algorithm>
 #include <bcc/bcc_elf.h>
 #include <bcc/bcc_syms.h>
 #include <cassert>
@@ -132,6 +133,44 @@ std::optional<KallsymsEntry> parse_kallsyms_line(std::string_view line)
   return KallsymsEntry{ .address = address,
                         .name = name,
                         .kernel_module = kernel_module };
+}
+
+std::vector<KallsymsModuleRange> parse_kallsyms_modules(std::istream &kallsyms)
+{
+  std::vector<std::pair<uint64_t, std::string>> symbols;
+  std::string line;
+  while (std::getline(kallsyms, line)) {
+    auto entry = parse_kallsyms_line(line);
+    // Addresses read as zero when they are hidden (kernel.kptr_restrict).
+    if (!entry || entry->address == 0) {
+      continue;
+    }
+    symbols.emplace_back(entry->address, entry->kernel_module);
+  }
+
+  // Only the symbols of the kernel image are listed in address order.
+  std::ranges::sort(symbols);
+
+  std::vector<KallsymsModuleRange> ranges;
+  for (auto &[address, kernel_module] : symbols) {
+    if (ranges.empty() || ranges.back().kernel_module != kernel_module) {
+      ranges.push_back(
+          { .start = address, .kernel_module = std::move(kernel_module) });
+    }
+  }
+  return ranges;
+}
+
+std::optional<std::string_view> find_kallsyms_module(
+    const std::vector<KallsymsModuleRange> &ranges,
+    uint64_t address)
+{
+  auto it = std::ranges::upper_bound(
+      ranges, address, {}, &KallsymsModuleRange::start);
+  if (it == ranges.begin()) {
+    return std::nullopt;
+  }
+  return std::prev(it)->kernel_module;
 }
 
 struct resolve_symbols_data {

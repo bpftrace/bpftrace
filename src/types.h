@@ -204,6 +204,7 @@ public:
   int funcarg_idx = -1;
   bool is_funcarg = false;
   TimestampMode ts_mode = TimestampMode::boot;
+  bool show_module = false; // Only used by ksym_t
 
 private:
   Type type_;
@@ -240,6 +241,7 @@ private:
   {
     archive(type_,
             stack_type,
+            show_module,
             value_location_,
             is_funcarg,
             is_anon_,
@@ -671,7 +673,7 @@ SizedType CreateLhist();
 SizedType CreateTSeries();
 SizedType CreateHist();
 SizedType CreateUSym();
-SizedType CreateKSym();
+SizedType CreateKSym(bool show_module = false);
 SizedType CreateBuffer(size_t size);
 SizedType CreateTimestamp();
 SizedType CreateMacAddress();

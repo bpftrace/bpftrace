@@ -138,7 +138,7 @@ public:
                         bool ustack,
                         StackType stack_type,
                         int indent = 0);
-  std::string resolve_ksym(uint64_t addr);
+  std::string resolve_ksym(uint64_t addr, bool show_module);
   std::string resolve_usym(uint64_t addr, int32_t pid, int32_t probe_id);
   std::string resolve_inet(int af, const char *inet) const;
   std::string resolve_uid(uint64_t addr) const;

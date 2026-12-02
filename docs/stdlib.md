@@ -778,7 +778,7 @@ kprobe:ip_output { @[kstack(perf, 3)] = count(); }
 
 Resolves a kernel address to the name of its containing function.
 
-- `ksym_t ksym(uint64 addr)`
+- `ksym_t ksym(uint64 addr, [bool show_module])`
 
 **async**
 
@@ -793,6 +793,20 @@ kprobe:do_nanosleep
   printf("%s\n", ksym(reg("ip")));
 }
 // Prints: do_nanosleep
+```
+
+If `show_module` is `true`, the name is prefixed with the kernel module that
+the function belongs to, as in `nf_tables:nft_register_chain_type`, or with
+`vmlinux` for the kernel image itself. This is also how [kaddr](#kaddr)
+expects a module symbol to be qualified. `show_module` must be a boolean
+literal, and a map or variable can only hold one of the two forms.
+
+```bpftrace
+kprobe:do_nanosleep
+{
+  printf("%s\n", ksym(reg("ip"), true));
+}
+// Prints: vmlinux:do_nanosleep
 ```
 
 

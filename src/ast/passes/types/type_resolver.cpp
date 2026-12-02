@@ -50,7 +50,6 @@ std::unordered_map<std::string, SizedType (*)()> SIMPLE_BUILTIN_TYPES = {
 };
 
 std::unordered_map<std::string, SizedType (*)()> SIMPLE_CALL_TYPES = {
-  { "ksym", CreateKSym },
   { "usym", CreateUSym },
   { "cgroupid", CreateUInt64 },
   { "cgroup_path", CreateCgroupPath },
@@ -1240,6 +1239,14 @@ void TypeRuleCollector::visit(Call &call)
       }
 
       return_type = CreatePointer(CreateInt(pointee_size), AddrSpace::user);
+    } else if (call.func == "ksym") {
+      bool show_module = false;
+      if (call.vargs.size() == 2) {
+        if (auto *boolean = call.vargs.at(1).as<Boolean>()) {
+          show_module = boolean->value;
+        }
+      }
+      return_type = CreateKSym(show_module);
     } else if (call.func == "kstack") {
       return_type = get_stack_type(call, true);
     } else if (call.func == "ustack" || call.func == "__builtin_dw_ustack") {

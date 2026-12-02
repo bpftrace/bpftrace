@@ -43,6 +43,8 @@ and this project adheres to
   - [#5450](https://github.com/bpftrace/bpftrace/pull/5450)
 - Resolve kernel module symbols in `kaddr`, including the `kaddr("module:symbol")` form.
   - [#2899](https://github.com/bpftrace/bpftrace/issues/2899)
+- Add an optional boolean argument to `ksym` to include the kernel module name, e.g. `ksym($addr, true)` prints `nf_tables:nft_register_chain_type`.
+  - [#5349](https://github.com/bpftrace/bpftrace/pull/5349#pullrequestreview-6037776915)
 #### Changed
 - `void *` converts to and from any pointer, without a cast, when calling an
   imported C function or kfunc.

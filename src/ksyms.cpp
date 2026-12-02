@@ -1,4 +1,5 @@
 #include <bcc/bcc_syms.h>
+#include <fstream>
 #include <sstream>
 
 #include "ksyms.h"
@@ -177,6 +178,15 @@ std::vector<std::string> Ksyms::resolve(uint64_t addr,
     return resolve_blazesym(addr, show_offset, perf_mode, show_debug_info);
 #endif
   return std::vector<std::string>{ resolve_bcc(addr, show_offset) };
+}
+
+std::optional<std::string_view> Ksyms::resolve_module(uint64_t addr)
+{
+  if (!module_ranges_) {
+    std::ifstream kallsyms("/proc/kallsyms");
+    module_ranges_ = util::parse_kallsyms_modules(kallsyms);
+  }
+  return util::find_kallsyms_module(*module_ranges_, addr);
 }
 
 } // namespace bpftrace

@@ -4,6 +4,7 @@
 #include <fcntl.h>
 #include <filesystem>
 #include <fstream>
+#include <sstream>
 #include <sys/stat.h>
 #include <sys/types.h>
 #include <unistd.h>
@@ -123,6 +124,49 @@ TEST(utils, parse_kallsyms_line)
   EXPECT_FALSE(parse_kallsyms_line("ffffffff81000000 T ").has_value());
   EXPECT_FALSE(parse_kallsyms_line(" ffffffff81000000 T foo").has_value());
   EXPECT_FALSE(parse_kallsyms_line("ffffffff81000000 TT foo").has_value());
+}
+
+TEST(utils, parse_kallsyms_modules)
+{
+  // Modules are listed after the kernel image, whatever their addresses are,
+  // and their symbols aren't sorted.
+  std::istringstream kallsyms("0000000000000000 A fixed_percpu_data\n"
+                              "ffffffff81000000 T _stext\n"
+                              "ffffffff81000100 T vfs_read\n"
+                              "ffffffff82000000 D jiffies\n"
+                              "ffffffffc0002040 t nft_do_chain\t[nf_tables]\n"
+                              "ffffffffc0002000 t nft_register_expr\t"
+                              "[nf_tables]\n"
+                              "ffffffffc0005000 d nf_tables_net_id\t"
+                              "[nf_tables]\n"
+                              "ffffffffc0004000 t nfsd_open\t[nfsd]\n"
+                              "ffffffffc0001000 t bpf_prog_6deef7357e7b4530\t"
+                              "[bpf]\n"
+                              "garbage\n");
+  auto ranges = parse_kallsyms_modules(kallsyms);
+
+  ASSERT_EQ(ranges.size(), 5);
+  EXPECT_EQ(ranges[0].start, 0xffffffff81000000);
+  EXPECT_EQ(ranges[0].kernel_module, "");
+  EXPECT_EQ(ranges[1].start, 0xffffffffc0001000);
+  EXPECT_EQ(ranges[1].kernel_module, "bpf");
+  EXPECT_EQ(ranges[2].start, 0xffffffffc0002000);
+  EXPECT_EQ(ranges[2].kernel_module, "nf_tables");
+  EXPECT_EQ(ranges[3].start, 0xffffffffc0004000);
+  EXPECT_EQ(ranges[3].kernel_module, "nfsd");
+  EXPECT_EQ(ranges[4].start, 0xffffffffc0005000);
+  EXPECT_EQ(ranges[4].kernel_module, "nf_tables");
+
+  EXPECT_EQ(find_kallsyms_module(ranges, 0), std::nullopt);
+  EXPECT_EQ(find_kallsyms_module(ranges, 0xffffffff80ffffff), std::nullopt);
+  EXPECT_EQ(find_kallsyms_module(ranges, 0xffffffff81000000), "");
+  EXPECT_EQ(find_kallsyms_module(ranges, 0xffffffff82000008), "");
+  EXPECT_EQ(find_kallsyms_module(ranges, 0xffffffffc0001fff), "bpf");
+  EXPECT_EQ(find_kallsyms_module(ranges, 0xffffffffc0002041), "nf_tables");
+  EXPECT_EQ(find_kallsyms_module(ranges, 0xffffffffc0004000), "nfsd");
+  EXPECT_EQ(find_kallsyms_module(ranges, 0xffffffffc0005010), "nf_tables");
+
+  EXPECT_EQ(find_kallsyms_module({}, 0xffffffff81000000), std::nullopt);
 }
 
 static void test_erase_parameter_list(std::string input,
