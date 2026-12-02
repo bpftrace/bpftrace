@@ -37,6 +37,13 @@ REQUIRES_FEATURE dwarf
 TIMEOUT 5
 BEFORE ./testprogs/uprobe_test
 
+NAME bitfields in an anonymous struct
+PROG uprobe:./testprogs/bitfield_test:func { printf("%u %u %u\n", args.foo->tag, args.foo->low, args.foo->high); exit(); }
+EXPECT 42 5 17
+REQUIRES_FEATURE dwarf
+TIMEOUT 5
+AFTER ./testprogs/bitfield_test
+
 # Checking backwards compatibility
 NAME uprobe args as pointer
 PROG uprobe:./testprogs/uprobe_test:uprobeFunction1 { printf("c = %c\n", args->c); exit(); }

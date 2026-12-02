@@ -1,5 +1,9 @@
 struct Foo {
   unsigned int a : 4, b : 8, c : 3, d : 1, e : 16;
+  const struct {
+    unsigned int tag;
+    unsigned int low : 3, high : 5;
+  };
 };
 
 struct Bar {
@@ -18,7 +22,7 @@ __attribute__((noinline)) short func2(struct Bar *bar)
 
 int main()
 {
-  struct Foo foo;
+  struct Foo foo = { .tag = 42, .low = 5, .high = 17 };
   struct Bar bar;
   foo.a = 1;
   foo.b = 2;

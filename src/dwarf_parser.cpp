@@ -538,13 +538,29 @@ void Dwarf::resolve_fields(const SizedType &type) const
   if (!type_die)
     return;
 
-  for (auto &field_die :
-       get_all_children_with_tag(&type_die.value(), DW_TAG_member)) {
+  resolve_fields(*type_die, *str, 0);
+}
+
+void Dwarf::resolve_fields(Dwarf_Die &type_die,
+                           Struct &str,
+                           ssize_t start_offset) const
+{
+  for (auto &field_die : get_all_children_with_tag(&type_die, DW_TAG_member)) {
     Dwarf_Die field_type = type_of(field_die);
-    str->AddField(get_die_name(&field_die),
-                  get_stype(field_type),
-                  get_field_byte_offset(field_die),
-                  resolve_bitfield(field_die));
+    auto name = get_die_name(&field_die);
+    auto offset = start_offset + get_field_byte_offset(field_die);
+
+    Dwarf_Die underlying;
+    if (name.empty() && dwarf_peel_type(&field_type, &underlying) == 0) {
+      auto tag = dwarf_tag(&underlying);
+      if (tag == DW_TAG_structure_type || tag == DW_TAG_union_type) {
+        resolve_fields(underlying, str, offset);
+        continue;
+      }
+    }
+
+    str.AddField(
+        name, get_stype(field_type), offset, resolve_bitfield(field_die));
   }
 }
 
