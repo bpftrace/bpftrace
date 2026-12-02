@@ -55,6 +55,8 @@ and this project adheres to
 #### Deprecated
 #### Removed
 #### Fixed
+- Resolve fields in anonymous userspace structs and unions from DWARF debug information.
+  - [#5463](https://github.com/bpftrace/bpftrace/pull/5463)
 - Resolve source location probes to the compilation unit built from the file, not a unit that includes it.
   - [#5415](https://github.com/bpftrace/bpftrace/pull/5415)
 - Exempt `fail()` from `max_strlen` restrictions because it's a comptime function.

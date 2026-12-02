@@ -125,6 +125,9 @@ private:
   static ssize_t get_field_bit_offset(Dwarf_Die &field_die);
   static ssize_t get_bitfield_size(Dwarf_Die &field_die);
   std::optional<Bitfield> resolve_bitfield(Dwarf_Die &field_die) const;
+  void resolve_fields(Dwarf_Die &type_die,
+                      Struct &str,
+                      ssize_t start_offset) const;
 
   SizedType get_stype(Dwarf_Die &type_die, bool resolve_structs = true) const;
 

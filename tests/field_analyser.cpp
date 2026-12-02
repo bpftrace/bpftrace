@@ -467,6 +467,29 @@ TEST_F(field_analyser_dwarf, parse_struct)
   ASSERT_EQ(str->GetField("c").type.GetSize(), 8);
 }
 
+TEST_F(field_analyser_dwarf, parse_struct_anonymous_fields)
+{
+  auto bpftrace = get_mock_bpftrace();
+  auto func_info = get_real_user_info();
+  std::string uprobe = "uprobe:" + std::string(bin_);
+  test(*bpftrace, *func_info, uprobe + ":func_1 { $x = args.foo2->g; }");
+
+  auto foo2 = bpftrace->structs.Lookup("struct Foo2").lock();
+  ASSERT_NE(foo2, nullptr);
+  ASSERT_EQ(foo2->fields.size(), 3U);
+  EXPECT_EQ(foo2->size, 24);
+
+  ASSERT_TRUE(foo2->HasField("a"));
+  EXPECT_EQ(foo2->GetField("a").offset, 0);
+  ASSERT_TRUE(foo2->HasField("f"));
+  EXPECT_EQ(foo2->GetField("f").offset, 8);
+  EXPECT_TRUE(foo2->GetField("f").type.IsCTypeTy());
+  ASSERT_TRUE(foo2->HasField("g"));
+  EXPECT_EQ(foo2->GetField("g").offset, 8);
+  EXPECT_TRUE(foo2->GetField("g").type.IsIntTy());
+  EXPECT_EQ(foo2->GetField("g").type.GetSize(), 1U);
+}
+
 TEST_F(field_analyser_dwarf, dwarf_types_bitfields)
 {
   auto bpftrace = create_bpftrace();
