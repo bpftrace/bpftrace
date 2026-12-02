@@ -7,6 +7,8 @@
 #include <filesystem>
 #include <fstream>
 #include <optional>
+#include <sstream>
+#include <streambuf>
 
 #include <fcntl.h>
 #include <gelf.h>
@@ -15,10 +17,8 @@
 #include <sys/stat.h>
 
 #include <cereal/archives/binary.hpp>
-#include <cereal/archives/json.hpp>
+#include <cereal/types/map.hpp>
 #include <cereal/types/string.hpp>
-#include <cereal/types/unordered_map.hpp>
-#include <cereal/types/vector.hpp>
 
 #include "log.h"
 #include "util/paths.h"
@@ -38,8 +38,8 @@ struct Header {
   uint16_t unused;     // For future use
   uint32_t header_len; // Length of this struct
   uint64_t version;    // Hash of version string
-  uint64_t rr_off;     // RequiredResources offset from start of file
-  uint64_t rr_len;     // RequiredResources length
+  uint64_t rr_off;     // Runtime metadata offset from start of file
+  uint64_t rr_len;     // Runtime metadata length
   uint64_t elf_off;    // ELF offset from start of file
   uint64_t elf_len;    // ELF length
 };
@@ -64,10 +64,26 @@ uint32_t rs_hash(std::string_view str)
   return hash;
 }
 
-int load_required_resources(BPFtrace &bpftrace, uint8_t *ptr, size_t len)
+class Membuf : public std::streambuf {
+public:
+  Membuf(uint8_t *ptr, size_t len)
+  {
+    auto *begin = reinterpret_cast<char *>(ptr);
+    setg(begin, begin, begin + len);
+  }
+};
+
+int load_metadata(RequiredResources &resources,
+                  ast::CDefinitions &c_definitions,
+                  uint8_t *ptr,
+                  size_t len)
 {
   try {
-    bpftrace.resources.load_state(ptr, len);
+    Membuf buf(ptr, len);
+    std::istream input(&buf);
+    resources.load_state(input);
+    cereal::BinaryInputArchive archive(input);
+    archive(c_definitions.enum_defs);
   } catch (const std::exception &ex) {
     LOG(ERROR) << "Failed to deserialize metadata: " << ex.what();
     return 1;
@@ -78,14 +94,16 @@ int load_required_resources(BPFtrace &bpftrace, uint8_t *ptr, size_t len)
 
 std::optional<std::vector<uint8_t>> generate_btaot_section(
     const RequiredResources &resources,
+    const ast::CDefinitions &c_definitions,
     void *const elf,
     size_t elf_size)
 {
-  // Serialize RuntimeResources
   std::string serialized_metadata;
   try {
     std::ostringstream serialized(std::ios::binary);
     resources.save_state(serialized);
+    cereal::BinaryOutputArchive archive(serialized);
+    archive(c_definitions.enum_defs);
     serialized_metadata = serialized.str();
   } catch (const std::exception &ex) {
     LOG(ERROR) << "Failed to serialize runtime metadata: " << ex.what();
@@ -183,11 +201,13 @@ out:
 } // namespace
 
 int generate(const RequiredResources &resources,
+             const ast::CDefinitions &c_definitions,
              const std::string &out,
              void *const elf,
              size_t elf_size)
 {
-  auto section = generate_btaot_section(resources, elf, elf_size);
+  auto section = generate_btaot_section(
+      resources, c_definitions, elf, elf_size);
   if (!section)
     return 1;
 
@@ -214,7 +234,9 @@ int generate(const RequiredResources &resources,
   return 0;
 }
 
-int load(BPFtrace &bpftrace, const std::string &in)
+int load(BPFtrace &bpftrace,
+         ast::CDefinitions &c_definitions,
+         const std::string &in)
 {
   int err = 0;
 
@@ -333,9 +355,10 @@ int load(BPFtrace &bpftrace, const std::string &in)
   }
 
   // Load payloads
-  err = load_required_resources(bpftrace,
-                                btaot_section + hdr->rr_off,
-                                hdr->rr_len);
+  err = load_metadata(bpftrace.resources,
+                      c_definitions,
+                      btaot_section + hdr->rr_off,
+                      hdr->rr_len);
   if (err)
     goto out;
 

@@ -1197,18 +1197,21 @@ int main(int argc, char* argv[])
   // Emits warnings
   ast.diagnostics().emit(std::cerr);
 
+  const auto& c_definitions = pmresult->get<ast::CDefinitions>();
   if (args.build_mode == BuildMode::AHEAD_OF_TIME) {
     // Note: this should use the fully-linked version in the future, but
     // presently it is just using the single object.
     auto& out = pmresult->get<ast::BpfObject>();
-    return aot::generate(
-        bpftrace.resources, args.aot, out.data.data(), out.data.size());
+    return aot::generate(bpftrace.resources,
+                         c_definitions,
+                         args.aot,
+                         out.data.data(),
+                         out.data.size());
   }
 
   if (args.mode == Mode::CODEGEN)
     return 0;
 
-  auto c_definitions = pmresult->get<ast::CDefinitions>();
   auto& bytecode = pmresult->get<BpfBytecode>();
   return run_bpftrace(bpftrace,
                       args.output_file,
