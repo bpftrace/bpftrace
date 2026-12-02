@@ -24,25 +24,6 @@ void RequiredResources::load_state(std::istream &in)
   archive(*this);
 }
 
-class Membuf : public std::streambuf {
-public:
-  Membuf(uint8_t *begin, uint8_t *end)
-  {
-    auto *b = reinterpret_cast<char *>(begin);
-    auto *e = reinterpret_cast<char *>(end);
-    this->setg(b, b, e);
-  }
-};
-
-void RequiredResources::load_state(const uint8_t *ptr, size_t len)
-{
-  auto *addr = const_cast<uint8_t *>(ptr);
-  Membuf mbuf(addr, addr + len);
-  std::istream istream(&mbuf);
-  cereal::BinaryInputArchive archive(istream);
-  archive(*this);
-}
-
 std::ostream &operator<<(std::ostream &os, const RuntimeErrorInfo &info)
 {
   switch (info.error_id) {

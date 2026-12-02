@@ -127,21 +127,18 @@ int main(int argc, char* argv[])
   libbpf_set_print(libbpf_print);
 
   BPFtrace bpftrace;
+  ast::CDefinitions c_definitions;
 
-  int err = aot::load(bpftrace, argv[0]);
+  int err = aot::load(bpftrace, c_definitions, argv[0]);
   if (err) {
     LOG(ERROR) << "Failed to load AOT script";
     return err;
   }
 
-  // FIXME(#4087): We should serialize the C enum definitions as part of the AOT
-  // payload in order to allow this printing to work.
-  ast::CDefinitions no_c_defs;
-
   return run_bpftrace(bpftrace,
                       output_file,
                       output_format,
-                      no_c_defs,
+                      c_definitions,
                       bpftrace.bytecode_,
                       std::move(named_params));
 }

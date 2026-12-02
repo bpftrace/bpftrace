@@ -90,6 +90,10 @@ aot.call.print_non_map
 aot.call.printf
 aot.call.printf_argument
 aot.call.printf_char
+aot.call.printf_enum_symbolize
+aot.call.printf_enum_symbolize_map
+aot.call.printf_enum_symbolize_var
+aot.call.printf_enum_symbolize_width
 aot.call.printf_length_modifiers
 aot.call.printf_llu
 aot.call.printf_long_fmt
@@ -137,6 +141,12 @@ aot.other.per_cpu_map_count_if
 aot.other.per_cpu_map_max_if
 aot.other.per_cpu_map_min_if
 aot.other.stats can be cleared
+aot.other.symbolize enum in map key
+aot.other.symbolize enum in map value
+aot.other.symbolize enum in scratch variable
+aot.other.symbolize enum in scratch variable tuple
+aot.other.symbolize enum in tuple map key
+aot.other.symbolize enum in tuple map value
 aot.other.ternary
 aot.other.ternary_lnot
 aot.other.ternary_none_type
