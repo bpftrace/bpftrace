@@ -68,6 +68,8 @@ and this project adheres to
 #### Security
 #### Docs
 #### Tools
+- Skip empty intervals in the output of `swapin.bt`.
+  - [#5468](https://github.com/bpftrace/bpftrace/pull/5468)
 - gethostlatency.bt: gethostbyaddr: Add IPv6 support, fix IP address printing
   - [#5414](https://github.com/bpftrace/bpftrace/pull/5414)
 

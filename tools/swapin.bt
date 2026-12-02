@@ -7,8 +7,6 @@
 //
 // # ./swapin.bt
 // Attaching 2 probes...
-// 13:36:59
-//
 // 13:37:00
 // @[chrome, 4536]: 10809
 // @[gnome-shell, 2239]: 12410
@@ -24,9 +22,6 @@
 // @[gnome-shell, 1444]: 4
 // @[gnome-shell, 2239]: 3420
 //
-// 13:37:04
-//
-// 13:37:05
 // [...]
 //
 // While tracing, this showed that PID 2239 (gnome-shell) and PID 4536 (chrome)
@@ -54,6 +49,7 @@ kprobe:swap_read_folio
 }
 
 interval:1s
+/len(@)/
 {
   time();
   print(@);
