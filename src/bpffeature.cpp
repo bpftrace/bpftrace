@@ -458,6 +458,8 @@ std::string BPFfeature::report()
     { "Instruction limit", std::to_string(instruction_limit()) },
     { "btf", to_str(has_btf()) },
     { "module btf", to_str(btf_.has_module_btf()) },
+    { "iter_task", to_str(has_kfunc("bpf_iter_task_new")) },
+    { "iter_task_vma", to_str(has_kfunc("bpf_iter_task_vma_new")) },
   };
 
   std::vector<std::pair<std::string, std::string>> probe_types = {

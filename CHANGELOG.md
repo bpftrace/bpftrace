@@ -31,6 +31,8 @@ and this project adheres to
 - Add open-coded iterators to `for` loops: `iter_task`, `iter_threads`,
   `iter_task_threads` and `iter_task_vma`.
   - [#5386](https://github.com/bpftrace/bpftrace/pull/5386)
+- Report task and task VMA iterator support in `bpftrace --info`.
+  - [#5472](https://github.com/bpftrace/bpftrace/pull/5472)
 - `test` probes now report the source line of a failing (non-zero) return
   - [#5406](https://github.com/bpftrace/bpftrace/pull/5406)
 - Allow listing source-location kprobes that map to an address.
