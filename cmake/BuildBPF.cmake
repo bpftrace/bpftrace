@@ -119,7 +119,7 @@ function(bpf NAME)
       OUTPUT ${ARG_BTF}
       DEPENDS ${ARG_SOURCE} ${NAME}_gen_object
       # See above re: the use of the `gcc`-compiled object, ignoring the binary.
-      COMMAND ${LLVM_OBJCOPY} --dump-section .BTF=${CMAKE_CURRENT_BINARY_DIR}/${ARG_BTF} ${CMAKE_CURRENT_BINARY_DIR}/${ARG_OBJECT}
+      COMMAND ${LLVM_OBJCOPY} --dump-section .BTF=${CMAKE_CURRENT_BINARY_DIR}/${ARG_BTF} ${CMAKE_CURRENT_BINARY_DIR}/${ARG_OBJECT} /dev/null
       VERBATIM
     )
     add_custom_target(${NAME}_gen_btf DEPENDS ${ARG_BTF})
