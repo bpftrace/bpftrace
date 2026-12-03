@@ -562,6 +562,13 @@ SizedType get_binop_type(Binop &binop,
 
   auto result_type = is_comparison ? CreateBool()
                                    : CreateInteger(64, is_signed);
+  if (is_int_binop) {
+    result_type = get_binop_int(binop, lht, rht);
+  }
+  if (result_type.IsBoolTy()) {
+    return result_type;
+  }
+
   auto addr_lhs = lht.GetAS();
   auto addr_rhs = rht.GetAS();
 
@@ -579,12 +586,6 @@ SizedType get_binop_type(Binop &binop,
     // In case rhs is none, then this triggers warning in
     // selectProbeReadHelper.
     result_type.SetAS(addr_rhs);
-  }
-
-  if (is_int_binop) {
-    auto int_type = get_binop_int(binop, lht, rht);
-    int_type.SetAS(result_type.GetAS());
-    return int_type;
   }
 
   return result_type;

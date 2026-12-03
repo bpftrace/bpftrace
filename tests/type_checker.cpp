@@ -3251,6 +3251,16 @@ TEST_F(TypeCheckerTest, binop_compare)
   }
 }
 
+TEST_F(TypeCheckerTest, binop_address_spaces)
+{
+  test("kprobe:f { @ = kptr(arg0) == uptr(arg1); }",
+       NoWarning{ "Addrspace mismatch" });
+  test("kprobe:f { @ = kptr(arg0) && uptr(arg1); }",
+       NoWarning{ "Addrspace mismatch" });
+  test("kprobe:f { @ = kptr(arg0) + uptr(arg1); }",
+       Warning{ "Addrspace mismatch" });
+}
+
 TEST_F(TypeCheckerTest, int_cast_types)
 {
   test("kretprobe:f { @ = (int8)retval }");
