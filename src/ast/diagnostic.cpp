@@ -1,5 +1,6 @@
 #include <algorithm>
 #include <ranges>
+#include <unordered_set>
 
 #include "diagnostic.h"
 #include "log.h"
@@ -24,11 +25,19 @@ void Diagnostics::emit(std::ostream& out, Severity s) const
   if (s == Severity::Warning && !Log::get().is_enabled(LogType::WARNING))
     return;
 
-  foreach(s, [this, s, &out](const Diagnostic& d) { emit(out, s, d); });
+  std::unordered_set<std::string> emitted;
+  foreach(s, [this, s, &out, &emitted](const Diagnostic& d) {
+    auto [text, inserted] = emitted.insert(format(s, d));
+    if (inserted) {
+      out << *text;
+    }
+  });
 }
 
-void Diagnostics::emit(std::ostream& out, Severity s, const Diagnostic& d) const
+std::string Diagnostics::format(Severity s, const Diagnostic& d) const
 {
+  std::stringstream out;
+
   // Build our sets of messages.
   std::vector<std::pair<std::string, SourceLocation>> msgs;
   std::vector<std::pair<std::string, SourceLocation>> parent_msgs;
@@ -82,6 +91,7 @@ void Diagnostics::emit(std::ostream& out, Severity s, const Diagnostic& d) const
       }
       break;
   }
+  return out.str();
 }
 
 void Diagnostics::add(Diagnostics&& other)

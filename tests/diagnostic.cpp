@@ -51,4 +51,56 @@ TEST(Diagnostics, ErrorNotSilenced)
   }
 }
 
+TEST(Diagnostics, IdenticalEmittedOnce)
+{
+  ast::SourceLocation first_loc;
+  first_loc.begin = { .line = 1, .column = 1 };
+  first_loc.end = { .line = 1, .column = 4 };
+  ast::SourceLocation second_loc;
+  second_loc.begin = { .line = 2, .column = 1 };
+  second_loc.end = { .line = 2, .column = 4 };
+  auto first = std::make_shared<ast::LocationChain>(first_loc);
+  auto second = std::make_shared<ast::LocationChain>(second_loc);
+  auto first_from_second = second + first;
+
+  ast::Diagnostics diags;
+  auto add = [&diags](ast::Diagnostics::Severity severity,
+                      const ast::Location &loc,
+                      const std::string &msg,
+                      const std::string &hint) {
+    auto &diag = diags.add(severity, loc);
+    diag << msg;
+    if (!hint.empty()) {
+      diag.addHint() << hint;
+    }
+  };
+  using Severity = ast::Diagnostics::Severity;
+  add(Severity::Warning, first, "same", "hint");
+  add(Severity::Warning, first, "same", "hint");
+  add(Severity::Warning, first, "same", "other hint");
+  add(Severity::Warning, first, "other", "");
+  add(Severity::Warning, second, "same", "hint");
+  add(Severity::Warning, first_from_second, "same", "hint");
+  add(Severity::Warning, first_from_second, "same", "hint");
+  add(Severity::Warning, first, "same", "hint");
+  add(Severity::Error, first, "same", "hint");
+  add(Severity::Error, first, "same", "hint");
+
+  std::stringstream out;
+  diags.emit(out);
+  EXPECT_EQ(out.str(), R"(1:1-4: ERROR: same
+HINT: hint
+1:1-4: WARNING: same
+HINT: hint
+1:1-4: WARNING: same
+HINT: other hint
+1:1-4: WARNING: other
+2:1-4: WARNING: same
+HINT: hint
+1:1-4: WARNING: same
+HINT: hint
+2:1-4: WARNING: expanded from
+)");
+}
+
 } // namespace bpftrace::test::diagnostic

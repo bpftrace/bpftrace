@@ -127,14 +127,17 @@ public:
   // The use of `emit` should be generally discouraged, especially by tests,
   // who should use more structured checks and avoid matching against the
   // specific format here.
+  //
+  // Diagnostics that format identically are only emitted once.
   void emit(std::ostream& out) const;
   void emit(std::ostream& out, Severity s) const;
-  void emit(std::ostream& out, Severity s, const Diagnostic& d) const;
 
   // adds all diagnostics from some other set.
   void add(Diagnostics&& other);
 
 private:
+  std::string format(Severity s, const Diagnostic& d) const;
+
   void foreach(Severity severity,
                std::function<void(const Diagnostic&)> fn) const
   {

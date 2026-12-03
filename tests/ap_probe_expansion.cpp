@@ -1,5 +1,6 @@
 #include "ast/passes/ap_probe_expansion.h"
 #include "ast/passes/attachpoint_passes.h"
+#include "ast/passes/fold_literals.h"
 #include "ast_matchers.h"
 #include "btf_common.h"
 #include "mocks.h"
@@ -434,6 +435,37 @@ TEST(ap_probe_expansion_btf, kprobe_session_duplicate_kprobe)
        { funcs, funcs },
        _,
        true);
+}
+
+TEST(ap_probe_expansion, cloned_body_diagnostic)
+{
+  auto mock_bpftrace = get_mock_bpftrace();
+  BPFtrace &bpftrace = *mock_bpftrace;
+  ast::ASTContext ast("stdin",
+                      R"(kprobe:sys_read,kprobe:sys_write { "foo" + 3 })");
+
+  ast::PassManager pm;
+  pm.put(ast)
+      .put(bpftrace)
+      .put(get_mock_function_info())
+      .add(CreateParsePass())
+      .add(ast::CreateParseAttachpointsPass())
+      .add(ast::CreateProbeAndApExpansionPass())
+      .add(ast::CreateFoldLiteralsPass());
+  auto result = pm.run();
+  ASSERT_TRUE(result && ast.diagnostics().ok());
+  ASSERT_EQ(ast.root->probes.size(), 2);
+
+  std::stringstream out;
+  ast.diagnostics().emit(out);
+  EXPECT_EQ(out.str(),
+            R"(stdin:1:36-45: WARNING: literal string will always be empty
+kprobe:sys_read,kprobe:sys_write { "foo" + 3 }
+                                   ~~~~~~~~~
+stdin:1:34-47: WARNING: expanded from
+kprobe:sys_read,kprobe:sys_write { "foo" + 3 }
+                                 ~~~~~~~~~~~~~
+)");
 }
 
 } // namespace bpftrace::test::ap_probe_expansion
