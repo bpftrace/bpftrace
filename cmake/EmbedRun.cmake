@@ -4,3 +4,4 @@
 
 file(READ ${SOURCE} DATA)
 configure_file(${TEMPLATE} ${OUTPUT})
+file(TOUCH ${OUTPUT})
