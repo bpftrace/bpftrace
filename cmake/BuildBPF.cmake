@@ -89,8 +89,11 @@ function(bpf NAME)
   add_custom_command(
     OUTPUT ${ARG_OBJECT}
     DEPENDS ${ARG_SOURCE} ${ARG_DEPENDS}
-    # See above: fresh compilation and the use of `gcc`.
-    COMMAND ${GCC} -Wno-attributes -g -I ${CMAKE_CURRENT_BINARY_DIR} -c ${CMAKE_CURRENT_SOURCE_DIR}/${ARG_SOURCE} -o ${CMAKE_CURRENT_BINARY_DIR}/${ARG_OBJECT}
+    # See above: fresh compilation and the use of `gcc`. The C standard is
+    # pinned because the default depends on the `gcc` version and the
+    # standard decides how types are named in the debug info. For example,
+    # `gcc` 16.2 names the boolean type `bool` in C23 and `_Bool` before it.
+    COMMAND ${GCC} -std=gnu17 -Wno-attributes -g -I ${CMAKE_CURRENT_BINARY_DIR} -c ${CMAKE_CURRENT_SOURCE_DIR}/${ARG_SOURCE} -o ${CMAKE_CURRENT_BINARY_DIR}/${ARG_OBJECT}
     COMMAND cmake -E env LLVM_OBJCOPY=${LLVM_OBJCOPY} ${PAHOLE} -J ${CMAKE_CURRENT_BINARY_DIR}/${ARG_OBJECT}
     VERBATIM
   )
