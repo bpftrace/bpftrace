@@ -48,6 +48,7 @@ add_executable(bpftrace_test
   result.cpp
   required_resources.cpp
   scopeguard.cpp
+  stdlib.cpp
   type_checker.cpp
   type_resolver.cpp
   temp.cpp
