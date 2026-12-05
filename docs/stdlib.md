@@ -904,6 +904,17 @@ interval:s:1 {
 ```
 
 
+### ntohs
+
+Converts a 16-bit integer from network byte order to host byte order.
+
+- `uint16 ntohs(uint16 n)`
+
+```bpftrace
+fentry:tcp_connect { print(ntohs(args.sk.__sk_common.skc_dport)); }
+```
+
+
 ### ntop
 
 Converts an IPv4 or IPv6 address to its text representation.

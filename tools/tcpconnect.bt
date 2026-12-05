@@ -65,10 +65,7 @@ kprobe:tcp_connect
       $saddr = ntop($sk.__sk_common.skc_v6_rcv_saddr.in6_u.u6_addr8);
     }
     $lport = $sk.__sk_common.skc_num;
-    $dport = $sk.__sk_common.skc_dport;
-
-    // Destination port is big endian, it must be flipped
-    $dport = bswap($dport);
+    $dport = ntohs($sk.__sk_common.skc_dport);
 
     time("%H:%M:%S ");
     printf("%-8d %-16s ", pid, comm);
