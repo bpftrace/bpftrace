@@ -1,6 +1,7 @@
 #pragma once
 
 #include <linux/perf_event.h>
+#include <optional>
 #include <set>
 
 #include "ast/ast.h"
@@ -102,6 +103,12 @@ private:
   std::vector<std::string> get_self_probes_for_listing(
       const std::string &search_input);
   bool is_source_location_traceable(const std::vector<std::string> &parts);
+  std::vector<std::string> list_at_pattern_probes(const std::string &pattern);
+  std::vector<std::string> list_function_source_lines(
+      const std::string &function,
+      const std::string &kernel_module);
+  std::vector<std::string> list_wildcard_probes(const std::string &pattern,
+                                                std::optional<pid_t> pid);
 
   virtual std::unique_ptr<std::istream> get_symbols_from_traceable_funcs(
       bool with_modules = false,

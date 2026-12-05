@@ -1557,6 +1557,15 @@ attachable and nothing otherwise.
 kprobe@fs/open.c:1077
 ```
 
+`kprobe:[MODULE:]FUNC@` lists the attachable source lines of an out-of-line
+kernel function. The optional trailing `*` is accepted for compatibility.
+This is experimental and may not list every attachable line.
+
+```
+# bpftrace -l 'kprobe:vfs_read@'
+kprobe@fs/read_write.c:551
+```
+
 ### profile
 
 **variants**
