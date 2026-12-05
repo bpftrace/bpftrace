@@ -8,6 +8,7 @@
 #include <iosfwd>
 #include <memory>
 #include <optional>
+#include <set>
 #include <string>
 #include <vector>
 
@@ -28,6 +29,11 @@ public:
 
 private:
   std::string msg_;
+};
+
+struct DwarfFunctionLine {
+  std::string source_file;
+  size_t line = 0;
 };
 
 } // namespace bpftrace
@@ -77,6 +83,10 @@ public:
                                       size_t col_num,
                                       const std::string &kernel_module) const;
 
+  Result<std::vector<DwarfFunctionLine>> list_function_lines(
+      const std::string &function,
+      const std::string &kernel_module = "") const;
+
 private:
   // Compilation unit wrapper, abstracting over regular and split (DWO/DWP)
   // CU DIEs.
@@ -106,6 +116,13 @@ private:
     std::optional<std::filesystem::path> source_path;
   };
 
+  // Concrete function DIE together with the CU it was found in.
+  struct FunctionDie {
+    Dwarf_Die die;
+    CuInfo cu_info;
+    std::set<std::string> files;
+  };
+
   // The DWFL setup is shared by offline binaries and the running kernel.
   // Kernel mode reports the kernel and loaded modules instead of an offline
   // file and applies the module load bias to addresses.
@@ -116,7 +133,19 @@ private:
 
   bool next_cu_info(CuInfo *cu_info) const;
   std::vector<Dwarf_Die> function_param_dies(const std::string &function) const;
-  std::optional<Dwarf_Die> get_func_die(const std::string &function) const;
+  std::optional<Dwarf_Die> get_func_die(
+      const std::string &function,
+      const std::string &kernel_module = "") const;
+  std::optional<FunctionDie> find_function_die(const std::string &function,
+                                               const std::string &kernel_module,
+                                               bool require_code_range,
+                                               bool collect_files) const;
+  Result<Dwarf_Addr> line_to_addr_in_cu(
+      CuInfo &cu,
+      const std::filesystem::path &source_path,
+      const std::string &source_file,
+      size_t line_num,
+      size_t col_num) const;
   std::string get_type_name(Dwarf_Die &type_die) const;
   Dwarf_Word get_type_encoding(Dwarf_Die &type_die) const;
   std::optional<Dwarf_Die> find_type(const std::string &name) const;
@@ -229,6 +258,13 @@ public:
                                       __attribute__((unused))) const
   {
     return make_error<DwarfParseError>();
+  }
+
+  Result<std::vector<DwarfFunctionLine>> list_function_lines(
+      const std::string &function __attribute__((unused)),
+      const std::string &kernel_module __attribute__((unused)) = "") const
+  {
+    return make_error<DwarfParseError>("DWARF support is not available");
   }
 };
 

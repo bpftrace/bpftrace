@@ -1,10 +1,13 @@
 #include "dwarf_parser.h"
 #include "mocks.h"
 #include "util/symbols.h"
+#include <algorithm>
 #include <elf.h>
+#include <filesystem>
 #include <optional>
 #include <sstream>
 #include <string>
+#include <vector>
 
 #include "gtest/gtest.h"
 
@@ -47,6 +50,31 @@ TEST(dwarf_parser, source_location_prefers_statement)
     FAIL() << llvm::toString(location.takeError());
   EXPECT_EQ(location->address, symbols->front().v_addr);
   EXPECT_EQ(location->function, "line_selection_preferred");
+}
+
+TEST(dwarf_parser, list_out_of_line_function_lines)
+{
+  auto bpftrace = create_bpftrace();
+  auto dwarf = Dwarf::GetFromBinary(bpftrace.get(), DATA_SOURCE_BINARY, "");
+  ASSERT_NE(dwarf, nullptr);
+
+  auto lines = dwarf->list_function_lines("bpf_iter_task");
+  if (!lines)
+    FAIL() << llvm::toString(lines.takeError());
+
+  // The closing brace may get its own line-table row depending on the
+  // compiler, so check the body without pinning the exact count.
+  std::vector<size_t> line_nums;
+  for (const auto &line : *lines) {
+    EXPECT_EQ(std::filesystem::path(line.source_file).filename(),
+              "data_source.c");
+    line_nums.push_back(line.line);
+  }
+  EXPECT_NE(std::ranges::find(line_nums, 164U), line_nums.end());
+  for (const size_t line_num : line_nums) {
+    EXPECT_GE(line_num, 162U);
+    EXPECT_LE(line_num, 165U);
+  }
 }
 #endif
 

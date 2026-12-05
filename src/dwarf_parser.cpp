@@ -28,12 +28,12 @@ void DwarfParseError::log(llvm::raw_ostream &OS) const
 
 #include "llvm/ADT/StringExtras.h"
 
-namespace bpftrace {
+#include <algorithm>
+#include <map>
+#include <set>
+#include <tuple>
 
-struct FuncInfo {
-  std::string name;
-  Dwarf_Die die;
-};
+namespace bpftrace {
 
 static int kernel_module_section_address(Dwfl_Module *mod,
                                          void **userdata,
@@ -320,28 +320,88 @@ static std::string get_die_name(Dwarf_Die *die)
   return name ?: "";
 }
 
-static int get_func_die_cb(Dwarf_Die *func_die, void *arg)
+static std::string cu_kernel_module_name(Dwarf_Die *cudie);
+
+struct FunctionMatches {
+  std::string name;
+  std::optional<Dwarf_Die> die;
+  std::set<std::string> files;
+  bool require_code_range = false;
+  bool collect_files = false;
+};
+
+static int collect_function_matches_cb(Dwarf_Die *func_die, void *arg)
 {
-  auto *func_info = static_cast<struct FuncInfo *>(arg);
-  if (dwarf_hasattr_integrate(func_die, DW_AT_name) &&
-      get_die_name(func_die) == func_info->name) {
-    func_info->die = *func_die;
+  auto *matches = static_cast<struct FunctionMatches *>(arg);
+  if (!dwarf_hasattr_integrate(func_die, DW_AT_name) ||
+      get_die_name(func_die) != matches->name ||
+      (matches->require_code_range &&
+       !dwarf_hasattr_integrate(func_die, DW_AT_low_pc) &&
+       !dwarf_hasattr_integrate(func_die, DW_AT_ranges))) {
+    return DWARF_CB_OK;
+  }
+
+  if (!matches->die) {
+    matches->die = *func_die;
+  }
+
+  if (!matches->collect_files) {
     return DWARF_CB_ABORT;
   }
-  return DWARF_CB_OK;
+
+  if (const char *decl_file = dwarf_decl_file(func_die)) {
+    matches->files.emplace(decl_file);
+  }
+  return matches->files.size() > 1 ? DWARF_CB_ABORT : DWARF_CB_OK;
 }
 
-std::optional<Dwarf_Die> Dwarf::get_func_die(const std::string &function) const
+std::optional<Dwarf_Die> Dwarf::get_func_die(
+    const std::string &function,
+    const std::string &kernel_module) const
 {
-  struct FuncInfo func_info = { .name = function, .die = {} };
+  auto matched = find_function_die(function, kernel_module, false, false);
+  if (!matched) {
+    return std::nullopt;
+  }
+  return matched->die;
+}
 
+std::optional<Dwarf::FunctionDie> Dwarf::find_function_die(
+    const std::string &function,
+    const std::string &kernel_module,
+    bool require_code_range,
+    bool collect_files) const
+{
+  FunctionMatches matches = { .name = function,
+                              .die = std::nullopt,
+                              .files = {},
+                              .require_code_range = require_code_range,
+                              .collect_files = collect_files };
   CuInfo cu_info = {};
+  CuInfo matched_cu = {};
+  bool matched = false;
   while (next_cu_info(&cu_info)) {
-    if (dwarf_getfuncs(cu_info.cu_die(), get_func_die_cb, &func_info, 0) > 0)
-      return func_info.die;
+    if (!kernel_module.empty() &&
+        cu_kernel_module_name(cu_info.cu_die()) != kernel_module) {
+      continue;
+    }
+
+    dwarf_getfuncs(cu_info.cu_die(), collect_function_matches_cb, &matches, 0);
+    if (!matched && matches.die) {
+      matched_cu = cu_info;
+      matched = true;
+    }
+    if (matched && (!collect_files || matches.files.size() > 1)) {
+      break;
+    }
   }
 
-  return std::nullopt;
+  if (!matches.die) {
+    return std::nullopt;
+  }
+  return FunctionDie{ .die = *matches.die,
+                      .cu_info = matched_cu,
+                      .files = std::move(matches.files) };
 }
 
 static Dwarf_Die type_of(Dwarf_Die &die)
@@ -843,32 +903,31 @@ Result<Dwarf::CuInfo> Dwarf::get_cu_by_src(
   return std::move(*matched);
 }
 
-Result<Dwarf::SourceLocation> Dwarf::line_to_addr(
-    const std::string &source_file,
-    size_t line_num,
-    size_t col_num,
-    const std::string &kernel_module) const
+using PcRange = std::pair<Dwarf_Addr, Dwarf_Addr>;
+
+static bool in_ranges(const std::vector<PcRange> &ranges, Dwarf_Addr address)
 {
-  auto cu = get_cu_by_src(source_file, kernel_module);
-  if (!cu) {
-    return cu.takeError();
-  }
+  return std::ranges::any_of(ranges, [address](const auto &range) {
+    return address >= range.first && address < range.second;
+  });
+}
 
-  if (!cu->source_path) {
-    return make_error<DwarfParseError>(
-        "Failed to get compilation unit source path");
-  }
+// One line-table row; LineAddresses groups the rows by source file and line.
+struct LineAddress {
+  Dwarf_Addr address;
+  int column;
+  bool statement;
+};
 
-  Dwarf_Lines *lines = nullptr;
-  size_t num_lines = 0;
+using LineAddresses =
+    std::map<std::string, std::map<int, std::vector<LineAddress>>>;
 
-  if (dwarf_getsrclines(cu->cu_die(), &lines, &num_lines) != 0) {
-    return make_error<DwarfParseError>(
-        "Failed to get compilation unit source lines");
-  }
-
-  std::optional<Dwarf_Addr> statement_addr;
-  std::optional<Dwarf_Addr> other_addr;
+static LineAddresses collect_line_addresses(
+    Dwarf_Lines *lines,
+    size_t num_lines,
+    const std::filesystem::path &target_file)
+{
+  LineAddresses addresses;
   for (size_t i = 0; i < num_lines; i++) {
     Dwarf_Line *line = dwarf_onesrcline(lines, i);
     if (!line) {
@@ -876,61 +935,284 @@ Result<Dwarf::SourceLocation> Dwarf::line_to_addr(
     }
 
     int lineno, linecol;
-    if (dwarf_lineno(line, &lineno) != 0 ||
+    if (dwarf_lineno(line, &lineno) != 0 || lineno <= 0 ||
         dwarf_linecol(line, &linecol) != 0) {
       continue;
     }
 
     const char *linesrc = dwarf_linesrc(line, nullptr, nullptr);
-    if (!linesrc) {
+    if (!linesrc || !util::path_ends_with(linesrc, target_file)) {
       continue;
     }
 
-    // Check if the line source matches the CU's source path, to avoid
-    // unintentionally accessing statements from included files.
-    //
-    // clang-tidy doesn't like the following line, even with an explicit check
-    // NOLINTNEXTLINE(bugprone-unchecked-optional-access)
-    if (util::path_ends_with(linesrc, *cu->source_path) &&
-        line_num == static_cast<size_t>(lineno) &&
-        (col_num == 0 || col_num == static_cast<size_t>(linecol))) {
-      bool end_sequence = false;
-      if (dwarf_lineendsequence(line, &end_sequence) != 0 || end_sequence) {
+    bool end_sequence = false;
+    if (dwarf_lineendsequence(line, &end_sequence) != 0 || end_sequence) {
+      continue;
+    }
+
+    Dwarf_Addr addr;
+    if (dwarf_lineaddr(line, &addr) != 0) {
+      continue;
+    }
+
+    bool is_statement = false;
+    dwarf_linebeginstatement(line, &is_statement);
+    addresses[linesrc][lineno].push_back(LineAddress{
+        .address = addr, .column = linecol, .statement = is_statement });
+  }
+  return addresses;
+}
+
+static Result<LineAddresses> get_line_addresses(
+    Dwarf_Die *cu_die,
+    const std::filesystem::path &target_file)
+{
+  Dwarf_Lines *lines = nullptr;
+  size_t num_lines = 0;
+  if (dwarf_getsrclines(cu_die, &lines, &num_lines) != 0) {
+    return make_error<DwarfParseError>(
+        "Failed to get compilation unit source lines");
+  }
+  return collect_line_addresses(lines, num_lines, target_file);
+}
+
+static Result<Dwarf_Addr> find_line_address(const LineAddresses &addresses,
+                                            const std::string &source_file,
+                                            size_t line_num,
+                                            size_t col_num)
+{
+  for (const auto &entry : addresses) {
+    auto found = entry.second.find(static_cast<int>(line_num));
+    if (found == entry.second.end()) {
+      continue;
+    }
+
+    std::optional<Dwarf_Addr> other_addr;
+    for (const auto &line : found->second) {
+      if (col_num > 0 && line.column != static_cast<int>(col_num)) {
         continue;
       }
-
-      Dwarf_Addr addr;
-      if (dwarf_lineaddr(line, &addr) != 0) {
-        continue;
-      }
-
-      bool is_statement = false;
-      if (dwarf_linebeginstatement(line, &is_statement) == 0 && is_statement) {
-        statement_addr = addr;
-        break;
+      if (line.statement) {
+        return line.address;
       }
       if (!other_addr) {
-        other_addr = addr;
+        other_addr = line.address;
       }
     }
-  }
-
-  if (auto addr = statement_addr ? statement_addr : other_addr) {
-    // Add KASLR offset if in kernel mode
-    Dwfl_Module *mod = dwfl_cumodule(cu->cudie);
-    const char *func = mod ? dwfl_module_addrname(mod, *addr + cu->mod_bias)
-                           : nullptr;
-
-    return SourceLocation{
-      .address = is_kernel_ ? *addr + cu->mod_bias : *addr,
-      .kernel_module = is_kernel_ ? cu_kernel_module_name(cu->cudie) : "",
-      .function = func ? func : "",
-    };
+    if (other_addr) {
+      return *other_addr;
+    }
   }
 
   return make_error<DwarfParseError>(
       "Unable to map '" + source_file + ":" + std::to_string(line_num) +
       (col_num > 0 ? ":" + std::to_string(col_num) : "") + "' to address");
+}
+
+static std::optional<Dwarf_Addr> canonical_line_address(
+    const std::vector<LineAddress> &addresses)
+{
+  std::optional<Dwarf_Addr> other_addr;
+  for (const auto &line : addresses) {
+    if (line.statement) {
+      return line.address;
+    }
+    if (!other_addr) {
+      other_addr = line.address;
+    }
+  }
+  return other_addr;
+}
+
+static std::vector<DwarfFunctionLine> list_lines_in_ranges(
+    const LineAddresses &addresses,
+    const std::vector<PcRange> &ranges,
+    const std::vector<PcRange> &inline_ranges,
+    size_t first_line)
+{
+  std::vector<DwarfFunctionLine> result;
+  for (const auto &[source, lines] : addresses) {
+    for (const auto &[line_num, line_addresses] : lines) {
+      if (static_cast<size_t>(line_num) < first_line) {
+        continue;
+      }
+      auto canonical = canonical_line_address(line_addresses);
+      if (!canonical || !in_ranges(ranges, *canonical) ||
+          in_ranges(inline_ranges, *canonical)) {
+        continue;
+      }
+      result.push_back(DwarfFunctionLine{
+          .source_file = source,
+          .line = static_cast<size_t>(line_num),
+      });
+    }
+  }
+  return result;
+}
+
+Result<Dwarf_Addr> Dwarf::line_to_addr_in_cu(
+    CuInfo &cu,
+    const std::filesystem::path &source_path,
+    const std::string &source_file,
+    size_t line_num,
+    size_t col_num) const
+{
+  auto addresses = get_line_addresses(cu.cu_die(), source_path);
+  if (!addresses) {
+    return addresses.takeError();
+  }
+  return find_line_address(*addresses, source_file, line_num, col_num);
+}
+
+Result<Dwarf::SourceLocation> Dwarf::line_to_addr(
+    const std::string &source_file,
+    size_t line_num,
+    size_t col_num,
+    const std::string &kernel_module) const
+{
+  auto found = get_cu_by_src(source_file, kernel_module);
+  if (!found) {
+    return found.takeError();
+  }
+  CuInfo cu = std::move(*found);
+
+  if (!cu.source_path) {
+    return make_error<DwarfParseError>(
+        "Failed to get compilation unit source path");
+  }
+
+  auto addr = line_to_addr_in_cu(
+      cu, *cu.source_path, source_file, line_num, col_num);
+  if (!addr) {
+    return addr.takeError();
+  }
+
+  // Add KASLR offset if in kernel mode
+  Dwfl_Module *mod = dwfl_cumodule(cu.cudie);
+  const char *func = mod ? dwfl_module_addrname(mod, *addr + cu.mod_bias)
+                         : nullptr;
+
+  return SourceLocation{
+    .address = is_kernel_ ? *addr + cu.mod_bias : *addr,
+    .kernel_module = is_kernel_ ? cu_kernel_module_name(cu.cudie) : "",
+    .function = func ? func : "",
+  };
+}
+
+static std::vector<PcRange> get_pc_ranges(Dwarf_Die *die)
+{
+  std::vector<PcRange> ranges;
+  ptrdiff_t offset = 0;
+  Dwarf_Addr base = 0;
+  Dwarf_Addr start = 0;
+  Dwarf_Addr end = 0;
+  while ((offset = dwarf_ranges(die, offset, &base, &start, &end)) > 0) {
+    if (start < end) {
+      ranges.emplace_back(start, end);
+    }
+  }
+
+  if (ranges.empty()) {
+    Dwarf_Addr low = 0;
+    Dwarf_Addr high = 0;
+    if (dwarf_lowpc(die, &low) == 0 && dwarf_highpc(die, &high) == 0 &&
+        low < high) {
+      ranges.emplace_back(low, high);
+    }
+  }
+
+  std::ranges::sort(ranges);
+  ranges.erase(std::ranges::unique(ranges).begin(), ranges.end());
+  return ranges;
+}
+
+static void collect_inline_ranges(Dwarf_Die *die, std::vector<PcRange> &ranges)
+{
+  Dwarf_Die child;
+  if (dwarf_child(die, &child) != 0) {
+    return;
+  }
+
+  while (true) {
+    const int tag = dwarf_tag(&child);
+    if (tag == DW_TAG_inlined_subroutine) {
+      const auto child_ranges = get_pc_ranges(&child);
+      ranges.insert(ranges.end(), child_ranges.begin(), child_ranges.end());
+    }
+    if (tag == DW_TAG_subprogram || tag == DW_TAG_inlined_subroutine ||
+        tag == DW_TAG_lexical_block) {
+      collect_inline_ranges(&child, ranges);
+    }
+
+    Dwarf_Die sibling;
+    if (dwarf_siblingof(&child, &sibling) != 0) {
+      break;
+    }
+    child = sibling;
+  }
+}
+
+static std::vector<PcRange> get_inline_ranges(Dwarf_Die *die)
+{
+  std::vector<PcRange> ranges;
+  collect_inline_ranges(die, ranges);
+  return ranges;
+}
+
+Result<std::vector<DwarfFunctionLine>> Dwarf::list_function_lines(
+    const std::string &function,
+    const std::string &kernel_module) const
+{
+  /*
+   * 1. Find all concrete function DIEs with this name and remember the CU of
+   *    the first match. Reject the name if it has multiple declaration files.
+   * 2. Read the first match's code ranges from DW_AT_ranges, or from
+   *    DW_AT_low_pc/DW_AT_high_pc when it has no range list.
+   * 3. Read that CU's line table once. Group rows by source file and line,
+   *    discard end-sequence rows, and keep only the declaration file.
+   * 4. Select the first statement address for each line, falling back to the
+   *    first non-statement address, and retain it only when the line is at or
+   *    past the function's declaration line, the address is in a function
+   *    range, and the address is outside every inlined subroutine. Return the
+   *    remaining file/line pairs.
+   */
+  auto matched = find_function_die(function, kernel_module, true, true);
+
+  if (!matched) {
+    return make_error<DwarfParseError>("Function '" + function +
+                                       "' not found in DWARF");
+  }
+
+  if (matched->files.size() > 1) {
+    return make_error<DwarfParseError>("Multiple functions named '" + function +
+                                       "' found in DWARF");
+  }
+
+  if (matched->files.empty() || matched->files.begin()->empty()) {
+    return make_error<DwarfParseError>("Failed to get source file for '" +
+                                       function + "'");
+  }
+
+  const std::filesystem::path target_file(*matched->files.begin());
+  auto ranges = get_pc_ranges(&matched->die);
+
+  if (ranges.empty()) {
+    return make_error<DwarfParseError>("No PC ranges found for '" + function +
+                                       "'");
+  }
+
+  auto addresses = get_line_addresses(matched->cu_info.cu_die(), target_file);
+  if (!addresses) {
+    return addresses.takeError();
+  }
+
+  int decl_line;
+  if (dwarf_decl_line(&matched->die, &decl_line) != 0) {
+    decl_line = 0;
+  }
+
+  return list_lines_in_ranges(
+      *addresses, ranges, get_inline_ranges(&matched->die), decl_line);
 }
 
 } // namespace bpftrace
