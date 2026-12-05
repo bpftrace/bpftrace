@@ -819,7 +819,7 @@ Result<Dwarf::CuInfo> Dwarf::get_cu_by_src(
                   normalized_src_path.string();
           }
           if (is_kernel_ && kernel_module.empty())
-            msg += ". Specify the owning module: kprobe@MODULE:FILE:LINE";
+            msg += ". Specify the owning module: kprobe:MODULE@FILE:LINE";
           return make_error<DwarfParseError>(msg);
         }
         if (!candidate) {

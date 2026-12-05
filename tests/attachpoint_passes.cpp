@@ -140,11 +140,11 @@ TEST(attachpoint_parser, kprobe_src_loc)
   test_error("kprobe@fs/open.c:1077 { 1 }",
              "No DWARF debug info found for kernel, cannot attach by source "
              "code location.");
-  test_source_location_fields("kprobe@my_module:src/test.c:1077 { 1 }",
+  test_source_location_fields("kprobe:my_module@src/test.c:1077 { 1 }",
                               "my_module",
                               "src/test.c",
                               1077);
-  test_source_location_fields("kprobe@my_module:src/test.c:1077:7 { 1 }",
+  test_source_location_fields("kprobe:my_module@src/test.c:1077:7 { 1 }",
                               "my_module",
                               "src/test.c",
                               1077,
@@ -152,17 +152,17 @@ TEST(attachpoint_parser, kprobe_src_loc)
   test_source_location_fields(
       "kprobe@src/test.c:1077 { 1 }", "", "src/test.c", 1077);
 
-  test_error("kprobe@my_module:src/test.c: { 1 }",
+  test_error("kprobe:my_module@src/test.c: { 1 }",
              R"(Invalid kprobe arguments, expected format: )"
-             R"(kprobe@[MODULE:]FILE:LINE[:COL])");
-  test_error("kprobe@my_module:src/test.c:invalid { 1 }",
+             R"(kprobe[:MODULE]@FILE:LINE[:COL])");
+  test_error("kprobe:my_module@src/test.c:invalid { 1 }",
              R"(Invalid line number: invalid integer: invalid)");
   test_error("kprobe@fs/open.c: { 1 }",
              R"(Invalid kprobe arguments, expected format: )"
-             R"(kprobe@[MODULE:]FILE:LINE[:COL])");
+             R"(kprobe[:MODULE]@FILE:LINE[:COL])");
   test_error("kprobe@fs/open.c:1077:1:2 { 1 }",
              R"(Invalid kprobe arguments, expected format: )"
-             R"(kprobe@[MODULE:]FILE:LINE[:COL])");
+             R"(kprobe[:MODULE]@FILE:LINE[:COL])");
   test_error("kprobe@fs/open.c:invalid { 1 }",
              R"(Invalid line number: invalid integer: invalid)");
   test_error("kprobe@fs/open.c:1077:invalid { 1 }",
@@ -202,7 +202,7 @@ TEST(attachpoint_parser, parse_source_location)
   test_parsed_source_location(
       { "kprobe", "@", "fs/open.c", "1077", "7" }, "", "fs/open.c", 1077, 7);
   test_parsed_source_location(
-      { "kprobe", "@", "my_module", "src/test.c", "1077" },
+      { "kprobe", "my_module", "@", "src/test.c", "1077" },
       "my_module",
       "src/test.c",
       1077);
@@ -212,7 +212,7 @@ TEST(attachpoint_parser, parse_source_location)
   test_parsed_source_location_error(
       { "kprobe", "@", "fs/open.c" },
       "Invalid kprobe arguments, expected format: "
-      "kprobe@[MODULE:]FILE:LINE[:COL]");
+      "kprobe[:MODULE]@FILE:LINE[:COL]");
 }
 
 #ifdef HAVE_LIBDW
