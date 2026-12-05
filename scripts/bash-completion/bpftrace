@@ -11,11 +11,52 @@ _bpftrace_filedir()
   fi
 }
 
+_bpftrace_probe()
+{
+  local word=$1 probe=${cur#[\'\"]} part events path next=:
+  [[ $probe != *[![:alnum:]_:-]* ]] || return
+
+  case $probe in
+  tracepoint:* | t:*)
+    events=/sys/kernel/tracing/events
+    [[ -r $events && -x $events ]] || events=/sys/kernel/debug/tracing/events
+    part=${probe#*:}
+    if [[ $part == *:* ]]; then
+      [[ $part != :* && $part != *:*:* ]] || return
+      events+=/${part%%:*}
+      part=${part#*:}
+      next=' {'
+    fi
+    for path in "$events"/"$part"*/; do
+      [[ -d $path ]] || continue
+      path=${path%/}
+      COMPREPLY+=("${word%"$part"}${path##*/}")
+    done
+    ;;
+  *:*) return ;;
+  *)
+    local providers='begin end self test bench kprobe kretprobe uprobe uretprobe
+                     usdt tracepoint rawtracepoint profile interval software
+                     hardware watchpoint fentry fexit iter'
+    mapfile -t COMPREPLY < <(compgen -W "$providers" -- "$probe")
+    case ${COMPREPLY[0]-} in begin | end) next=' {' ;; esac
+    ;;
+  esac
+
+  compopt -o nospace
+  # Readline closes an open quote when there is only one match.
+  if [[ $probe != "$cur" && ${#COMPREPLY[@]} == 1 ]]; then
+    COMPREPLY+=("${COMPREPLY[0]}$next")
+  fi
+}
+
 _bpftrace()
 {
-  local cur prev words argument
+  local cur prev words argument exclude=
 
-  _init_completion -- "$@" || return
+  _get_comp_words_by_ref -n : prev
+  [[ $prev == -e ]] && exclude=:
+  _init_completion -n "$exclude" -- "$@" || return
 
   local all_args='-B -f -o -e -h --help -I --include -l -p --dwarf-pid -c
                   --usdt-file-activation --unsafe -q --quiet
@@ -28,6 +69,10 @@ _bpftrace()
   fi
 
   case ${prev} in
+  -e)
+    _bpftrace_probe "$2"
+    return 0
+    ;;
   -B)
     COMPREPLY=( $(compgen -W "line full none" -- ${cur}) )
     return 0
@@ -71,9 +116,8 @@ _bpftrace()
   if [[ ! ${argument} ]]; then
     _bpftrace_filedir
   else
-    # Just drop -e,--probe-filter content completion, because it's very complex.
     if ([[ ${cur} == -* ]] || [[ -z ${cur} ]]) &&
-       [[ ! " -e --probe-filter " =~ " ${prev} " ]]; then
+       [[ ${prev} != --probe-filter ]]; then
       COMPREPLY=( $(compgen -W "${all_args}" -- ${cur}) )
       return
     fi

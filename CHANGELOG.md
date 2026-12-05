@@ -20,6 +20,8 @@ and this project adheres to
   - [#5276](https://github.com/bpftrace/bpftrace/pull/5276)
 - Add `kprobe` support for source location attachpoints.
   - [#5308](https://github.com/bpftrace/bpftrace/pull/5308)
+- Complete the first probe type and tracepoint names in Bash for `bpftrace -e`.
+  - [#5471](https://github.com/bpftrace/bpftrace/pull/5471)
 - stdlib: Add the compile-time `arch` builtin.
   - [#4018](https://github.com/bpftrace/bpftrace/issues/4018)
 - Add `kfunc::name(...)` syntax for calling kernel functions (kfuncs) directly.
