@@ -44,6 +44,8 @@ and this project adheres to
 - Resolve kernel module symbols in `kaddr`, including the `kaddr("module:symbol")` form.
   - [#2899](https://github.com/bpftrace/bpftrace/issues/2899)
 #### Changed
+- Skip empty intervals in the output of `swapin.bt`.
+  - [#5468](https://github.com/bpftrace/bpftrace/pull/5468)
 - `void *` converts to and from any pointer, without a cast, when calling an
   imported C function or kfunc.
   - [#5426](https://github.com/bpftrace/bpftrace/pull/5426)
