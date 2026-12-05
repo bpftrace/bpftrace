@@ -149,6 +149,8 @@ class Runner(object):
         bpffeature = {}
         bpffeature["probe_read_kernel"] = output.find("probe_read_kernel: yes") != -1
         bpffeature["btf"] = output.find("btf: yes") != -1
+        bpffeature["iter_task"] = output.find("iter_task: yes") != -1
+        bpffeature["iter_task_vma"] = output.find("iter_task_vma: yes") != -1
         bpffeature["fentry"] = output.find("fentry: yes") != -1
         bpffeature["dpath"] = output.find("dpath: yes") != -1
         bpffeature["signal"] = output.find("send_signal: yes") != -1
