@@ -13,6 +13,16 @@ add_custom_command(
 )
 add_custom_target(dwarf_origin_fixture DEPENDS dwarf_origin)
 
+add_custom_command(
+  OUTPUT dwarf_function_lines
+  COMMAND ${GCC} -g -O0 -fno-inline -no-pie
+          ${CMAKE_CURRENT_SOURCE_DIR}/dwarf_function_lines.c
+          -o ${CMAKE_CURRENT_BINARY_DIR}/dwarf_function_lines
+  DEPENDS dwarf_function_lines.c
+  VERBATIM
+)
+add_custom_target(dwarf_function_lines_fixture DEPENDS dwarf_function_lines)
+
 if(SOURCE_LOCATION_FIXTURES)
   add_custom_command(
     OUTPUT dwarf_line_selection

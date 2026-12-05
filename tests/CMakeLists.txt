@@ -71,8 +71,10 @@ endif()
 add_subdirectory(data)
 add_dependencies(bpftrace_test data_source_dwarf data_source_btf)
 add_dependencies(bpftrace_test dwarf_origin_fixture)
+add_dependencies(bpftrace_test dwarf_function_lines_fixture)
 target_compile_definitions(bpftrace_test PRIVATE
-  DWARF_ORIGIN_BINARY="${CMAKE_CURRENT_BINARY_DIR}/data/dwarf_origin")
+  DWARF_ORIGIN_BINARY="${CMAKE_CURRENT_BINARY_DIR}/data/dwarf_origin"
+  DWARF_FUNCTION_LINES_BINARY="${CMAKE_CURRENT_BINARY_DIR}/data/dwarf_function_lines")
 
 if(SOURCE_LOCATION_FIXTURES)
   add_dependencies(bpftrace_test dwarf_line_selection_fixture)
