@@ -11,7 +11,7 @@ usually at distro/user request.
 The linux kernel is bpftrace's biggest runtime dependency.
 While we would like to support the oldest LTS kernel version, we also want to make
 sure bpftrace is keeping up with the latest features. As a compromise bpftrace
-supports stable kernels and the 4 most recent LTS kernels. Users that require support on older kernels can often simply use [older versions of bpftrace](https://github.com/bpftrace/bpftrace/releases).
+supports stable kernels and the 4 most recent LTS kernels. Users that require support on older kernels can often use an older bpftrace release. The [releases page](https://github.com/bpftrace/bpftrace/releases) lists all versions, starting with the newest; scroll down or use pagination to find an older release.
 
 The source of truth on EOL dates and LTS kernels is https://www.kernel.org/.
 
