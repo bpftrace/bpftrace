@@ -2692,10 +2692,7 @@ ScopedExpr CodegenLLVM::visit(IfExpr &if_expr)
     buf = b_.CreateGetStrAllocation("buf", if_expr.loc);
     const auto max_strlen = bpftrace_.config_->max_strlen;
     b_.CreateMemsetBPF(buf, b_.getInt8(0), max_strlen);
-  } else if (!type_map_.type(&if_expr).IsIntTy() &&
-             !type_map_.type(&if_expr).IsBoolTy() &&
-             !type_map_.type(&if_expr).IsNoneTy() &&
-             !type_map_.type(&if_expr).IsVoidTy()) {
+  } else if (needMemcpy(type_map_.type(&if_expr))) {
     buf = b_.CreateAllocaBPF(type_map_.type(&if_expr));
     b_.CreateMemsetBPF(buf, b_.getInt8(0), type_map_.type(&if_expr).GetSize());
   }
@@ -2707,29 +2704,8 @@ ScopedExpr CodegenLLVM::visit(IfExpr &if_expr)
                   left_block,
                   right_block);
 
-  if (type_map_.type(&if_expr).IsIntTy() ||
-      type_map_.type(&if_expr).IsBoolTy()) {
-    // fetch selected integer via CreateStore
-    auto *result_ty = b_.GetType(type_map_.type(&if_expr));
-    b_.SetInsertPoint(left_block);
-    auto scoped_left = visit(if_expr.left);
-    auto *left_expr = scoped_left.value();
-    b_.CreateBr(lazy_done());
-    BasicBlock *left_end_block = b_.GetInsertBlock();
-
-    b_.SetInsertPoint(right_block);
-    auto scoped_right = visit(if_expr.right);
-    auto *right_expr = scoped_right.value();
-    b_.CreateBr(lazy_done());
-    BasicBlock *right_end_block = b_.GetInsertBlock();
-
-    b_.SetInsertPoint(lazy_done());
-    auto *phi = b_.CreatePHI(result_ty, 2, "result");
-    phi->addIncoming(left_expr, left_end_block);
-    phi->addIncoming(right_expr, right_end_block);
-    return ScopedExpr(phi);
-  } else if (type_map_.type(&if_expr).IsNoneTy() ||
-             type_map_.type(&if_expr).IsVoidTy()) {
+  if (type_map_.type(&if_expr).IsNoneTy() ||
+      type_map_.type(&if_expr).IsVoidTy()) {
     // Type::none
     b_.SetInsertPoint(left_block);
 
@@ -2759,28 +2735,39 @@ ScopedExpr CodegenLLVM::visit(IfExpr &if_expr)
       b_.SetInsertPoint(done);
     }
     return ScopedExpr();
+  } else if (!needMemcpy(type_map_.type(&if_expr))) {
+    auto *result_ty = b_.GetType(type_map_.type(&if_expr));
+    b_.SetInsertPoint(left_block);
+    auto scoped_left = visit(if_expr.left);
+    auto *left_expr = scoped_left.value();
+    b_.CreateBr(lazy_done());
+    BasicBlock *left_end_block = b_.GetInsertBlock();
+
+    b_.SetInsertPoint(right_block);
+    auto scoped_right = visit(if_expr.right);
+    auto *right_expr = scoped_right.value();
+    b_.CreateBr(lazy_done());
+    BasicBlock *right_end_block = b_.GetInsertBlock();
+
+    b_.SetInsertPoint(lazy_done());
+    auto *phi = b_.CreatePHI(result_ty, 2, "result");
+    phi->addIncoming(left_expr, left_end_block);
+    phi->addIncoming(right_expr, right_end_block);
+    return ScopedExpr(phi);
   } else {
     b_.SetInsertPoint(left_block);
     auto scoped_left = visit(if_expr.left);
-    if (needMemcpy(type_map_.type(&if_expr))) {
-      b_.CreateMemcpyBPF(buf,
-                         scoped_left.value(),
-                         type_map_.type(&if_expr).GetSize());
-    } else {
-      b_.CreateStore(scoped_left.value(), buf);
-    }
+    b_.CreateMemcpyBPF(buf,
+                       scoped_left.value(),
+                       type_map_.type(&if_expr).GetSize());
 
     b_.CreateBr(lazy_done());
 
     b_.SetInsertPoint(right_block);
     auto scoped_right = visit(if_expr.right);
-    if (needMemcpy(type_map_.type(&if_expr))) {
-      b_.CreateMemcpyBPF(buf,
-                         scoped_right.value(),
-                         type_map_.type(&if_expr).GetSize());
-    } else {
-      b_.CreateStore(scoped_right.value(), buf);
-    }
+    b_.CreateMemcpyBPF(buf,
+                       scoped_right.value(),
+                       type_map_.type(&if_expr).GetSize());
 
     b_.CreateBr(lazy_done());
 
