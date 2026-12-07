@@ -155,7 +155,9 @@ If the pattern is omitted all probes will be listed.
 This pattern supports wildcards in the same way that probes do.
 E.g. '-l kprobe:*file*' to list all 'kprobes' with 'file' in the name.
 This can be used with a program, which will list all probes in that program.
-For more details see the <<Listing Probes>> section.
+If the pattern starts with `struct`, `union`, or `enum`, matching kernel types are listed instead.
+Combine with `-v` to print the fields of each type.
+For more details see the <<Listing Probes>> and <<Listing Types>> sections.
 
 === *--no-feature* _feature,feature,..._
 
@@ -354,7 +356,6 @@ combined with `-e` or filename args to see all the probes that a program would a
 # bpftrace -l 'k:*socket*,tracepoint:syscalls:*tcp*'
 # bpftrace -l -e 'tracepoint:xdp:mem_* { exit(); }'
 # bpftrace -l my_script.bt
-# bpftrace -lv 'enum cpu_usage_stat'
 # bpftrace -l 'kprobe@fs/open.c:1077'
 ----
 
@@ -375,7 +376,25 @@ tracepoint:syscalls:sys_enter_openat
 # bpftrace -l 'uprobe:/bin/bash:rl_set_prompt' -v    # works only if /bin/bash has DWARF
 uprobe:/bin/bash:rl_set_prompt
     const char *prompt
+----
 
+=== Listing Types
+
+Kernel types can be listed and inspected using BTF.
+If the search starts with `struct`, `union`, or `enum`, `-l` lists types instead of probes.
+The search supports wildcards in the same way that probe listing does.
+
+----
+# bpftrace -l 'struct task_s*'
+struct task_security_struct
+struct task_struct
+struct task_struct__safe_rcu
+----
+
+With the verbose flag (`-v`), the full definition of each matching type is printed, including the names and types of all fields.
+Each definition is prefixed with the name of the BTF object it comes from: `vmlinux` for the kernel itself or the module name for types only defined in a kernel module.
+
+----
 # bpftrace -lv 'struct css_task_iter'
 vmlinux: struct css_task_iter {
         struct cgroup_subsys *ss;
@@ -391,7 +410,24 @@ vmlinux: struct css_task_iter {
         struct task_struct *cur_task;
         struct list_head iters_node;
 };
+
+# bpftrace -lv 'struct vlan_net'
+8021q: struct vlan_net {
+        struct proc_dir_entry *proc_vlan_dir;
+        struct proc_dir_entry *proc_vlan_conf;
+        unsigned short name_type;
+};
+
+# bpftrace -lv 'enum cpu_usage_stat'
+vmlinux: enum cpu_usage_stat {
+        CPUTIME_USER = 0,
+        CPUTIME_NICE = 1,
+        ...
+};
 ----
+
+Types from kernel modules are only available if the module is currently loaded.
+If a type with the same name is defined in both `vmlinux` and a module, only the `vmlinux` definition is shown.
 
 === Preprocessor Options
 
