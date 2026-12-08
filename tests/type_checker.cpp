@@ -4530,21 +4530,15 @@ TEST_F(TypeCheckerTest, map_declarations)
   test("let @a = percpuhash(2); begin { @a[1] = count(); }");
   test("let @a = percpulruhash(2); begin { @a[1] = count(); }");
   test("let @a = percpulruhash(2); begin { @a[1] = count(); }");
+  test("let @a = percpuhash(2); begin { @a = 1; }");
+  test("let @a = percpulruhash(2); begin { @a = 1; }");
+  test("let @a = percpuhash(2); begin { @a[1] = \"hello\"; }");
+  test("let @a = percpuhash(2); begin { @a[1] = (1, \"a\"); }");
 
   test("let @a = hash(2); begin { print(1); }",
        Warning{ "WARNING: Unused map: @a" });
 
   // Errors
-  test("let @a = percpuhash(2); begin { @a = 1; }", Error{ R"(
-stdin:1:33-35: ERROR: Incompatible map types. Type from declaration: percpuhash. Type from value/key type: hash
-let @a = percpuhash(2); begin { @a = 1; }
-                                ~~
-)" });
-  test("let @a = percpulruhash(2); begin { @a = 1; }", Error{ R"(
-stdin:1:36-38: ERROR: Incompatible map types. Type from declaration: percpulruhash. Type from value/key type: hash
-let @a = percpulruhash(2); begin { @a = 1; }
-                                   ~~
-)" });
   test("let @a = hash(2); begin { @a = count(); }", Error{ R"(
 stdin:1:27-29: ERROR: Incompatible map types. Type from declaration: hash. Type from value/key type: percpuhash
 let @a = hash(2); begin { @a = count(); }
@@ -4567,6 +4561,18 @@ let @a = potato(2); begin { @a[1] = count(); }
       "begin { @a[1] = count(); }",
       Error{
           R"(ERROR: no_prealloc is not supported for map type: percpulruhash)" });
+}
+
+TEST_F(TypeCheckerTest, map_declaration_percpu_value_too_large)
+{
+  auto bpftrace = get_mock_bpftrace();
+  bpftrace->config_->max_strlen = 40000;
+
+  test(
+      "let @a = percpuhash(2); uprobe:/bin/sh:f { @a = str(arg0); }",
+      Mock{ *bpftrace },
+      Error{
+          R"(ERROR: Value type string[40000] (40000 bytes) is too large for a percpuhash map. The maximum value size is 32768 bytes.)" });
 }
 
 TEST_F(TypeCheckerTest, macros)

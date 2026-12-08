@@ -79,6 +79,20 @@ NAME map declaration percpulruhash aggregates across cpus
 PROG let @a = percpulruhash(1); profile:hz:997 { @a[1] = count(); @b = count(); } interval:ms:100 { exit(); } end { if (@a[1] == @b) { print("SUCCESS"); } }
 EXPECT SUCCESS
 
+NAME percpuhash plain value
+PROG let @a = percpuhash(1); begin { @a = "hello"; }
+EXPECT @a:
+EXPECT_REGEX ^cpu [0-9]+: hello$
+
+NAME percpuhash plain value reads from current cpu
+PROG let @a = percpuhash(1); profile:hz:997 { @a = 1; } i:500ms { exit(); } end { $a = @a + 1; print($a); clear(@a); }
+EXPECT 2
+
+NAME percpuhash plain values printed per cpu
+PROG let @a = percpuhash(1); profile:hz:997 { @a[1] = (int32)cpu; } interval:ms:100 { exit(); }
+EXPECT_REGEX ^cpu ([0-9]+): \1$
+EXPECT_REGEX_NONE ^cpu ([0-9]+): (?!\1$)
+
 NAME map declaration unused
 PROG let @a = percpuhash(1); begin {  }
 EXPECT_REGEX .*WARNING: Unused map: @a.*

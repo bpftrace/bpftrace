@@ -304,6 +304,14 @@ struct JsonEmitter<Value::OrderedMap> {
 };
 
 template <>
+struct JsonEmitter<Value::PerCpu> {
+  static void emit(std::ostream &out, const Value::PerCpu &p)
+  {
+    JsonEmitter<std::decay_t<decltype(p.values)>>::emit(out, p.values);
+  }
+};
+
+template <>
 struct JsonEmitter<Value::Stats> {
   static void emit(std::ostream &out, const Value::Stats &s)
   {

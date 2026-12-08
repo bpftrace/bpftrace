@@ -109,6 +109,11 @@ struct Value {
     std::variant<OrderedMap, Primitive> value;
   };
 
+  // PerCpu holds one value for each CPU, keyed by CPU id.
+  struct PerCpu {
+    std::vector<std::pair<uint64_t, Primitive>> values;
+  };
+
   // TimeSeries is a sequence of values that are collected over time.
   struct TimeSeries {
     std::vector<std::pair<Primitive::Timestamp, Primitive>> values;
@@ -119,7 +124,8 @@ struct Value {
                                std::vector<Value>,
                                OrderedMap,
                                Stats,
-                               TimeSeries>;
+                               TimeSeries,
+                               PerCpu>;
 
   template <typename T>
   Value(T&& t)

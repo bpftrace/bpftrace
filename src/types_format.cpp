@@ -717,6 +717,50 @@ Result<output::Value> format(BPFtrace &bpftrace,
     return values_by_key.takeError();
   }
 
+  if (map.is_per_cpu_type() && !value_type.NeedsPercpuMap()) {
+    sort_by_key(map_info.key_type, *values_by_key);
+    if (div == 0) {
+      div = 1;
+    }
+
+    size_t done = 0;
+    size_t total = values_by_key->size();
+    for (auto &[key, value] : *values_by_key) {
+      if (top && total > top && done++ < (total - top)) {
+        continue;
+      }
+
+      output::Value::PerCpu per_cpu;
+      size_t stride = value.size() / nvalues;
+      for (size_t cpu = 0; cpu < nvalues; cpu++) {
+        auto cpu_value = value.slice(cpu * stride, value_type.GetSize());
+        if (std::ranges::all_of(std::string_view(cpu_value.data(),
+                                                 cpu_value.size()),
+                                [](char c) { return c == 0; })) {
+          continue;
+        }
+        auto val_res = format(
+            bpftrace, c_definitions, value_type, cpu_value, div);
+        if (!val_res) {
+          return val_res.takeError();
+        }
+        per_cpu.values.emplace_back(bpftrace.possible_cpus_.at(cpu),
+                                    std::move(*val_res));
+      }
+
+      if (map_info.is_scalar) {
+        return per_cpu;
+      }
+
+      auto key_res = format(bpftrace, c_definitions, key_type, key);
+      if (!key_res) {
+        return key_res.takeError();
+      }
+      rval.values.emplace_back(std::move(*key_res), std::move(per_cpu));
+    }
+    return rval;
+  }
+
   bool stats = false;
   if (value_type.IsCountTy() || value_type.IsSumTy() || value_type.IsIntTy()) {
     bool is_signed = value_type.IsSigned();

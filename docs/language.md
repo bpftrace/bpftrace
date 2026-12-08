@@ -2229,6 +2229,31 @@ However, it’s best practice to declare maps up front as using the default can 
 
 ***Warning*** The "lru" variants of hash and percpuhash evict the approximately least recently used elements. In other words, users should not rely on the accuracy on the part of the eviction algorithm. Adding a single new element may cause one or multiple elements to be deleted if the map is at capacity. [Read more about LRU internals](https://docs.ebpf.io/linux/map-type/BPF_MAP_TYPE_LRU_HASH/).
 
+#### Per-CPU Maps
+
+`percpuhash` and `percpulruhash` maps keep a separate copy of each value for every CPU. However, maps that use aggregations (e.g. `count()`, `sum()`, `hist()`) combine their values across all CPUs when they are read or printed. Reading or writing other values (e.g. integers, strings, tuples) inside a probe only accesses the copy for the CPU the probe is running on, which also applies to `for` loops and `print(@a[key])`.
+
+Printing the whole map shows the value on each CPU:
+
+```bpftrace
+let @last = percpuhash(max_entries=1000);
+
+tracepoint:syscalls:sys_enter_openat { @last[comm] = str(args.filename); }
+```
+
+```
+@last[bash]:
+cpu 2: /etc/passwd
+cpu 5: /usr/lib/locale/locale-archive
+
+@last[cat]:
+cpu 3: /etc/hosts
+```
+
+Keys are shared by all CPUs: when a key is first written, the other CPUs' copies are set to zero, and deleting a key removes it on all CPUs.
+
+CPUs whose value is zero are not printed.
+
 ### Maps without Explicit Keys
 
 Values can be assigned directly to maps without a key (sometimes referred to as scalar maps).

@@ -5058,9 +5058,7 @@ ScopedExpr CodegenLLVM::visit(For &f, Map &map)
 bool CodegenLLVM::canAggPerCpuMapElems(const bpf_map_type map_type,
                                        const SizedType &val_type)
 {
-  return val_type.IsCastableMapTy() &&
-         (map_type == BPF_MAP_TYPE_PERCPU_HASH ||
-          map_type == BPF_MAP_TYPE_LRU_PERCPU_HASH);
+  return val_type.IsCastableMapTy() && is_per_cpu_map_type(map_type);
 }
 
 // BPF helpers that use fmt strings (bpf_trace_printk, bpf_seq_printf) expect

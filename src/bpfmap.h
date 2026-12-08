@@ -106,6 +106,7 @@ public:
 
 private:
   Result<> for_each_elem(int nvalues, const MapElementCallback &fn) const;
+  size_t value_buffer_size(int nvalues) const;
 
   struct bpf_map *bpf_map_;
   bpf_map_type type_;
@@ -150,5 +151,9 @@ std::optional<bpf_map_type> get_bpf_map_type(const std::string &name);
 std::string get_bpf_map_type_str(bpf_map_type map_type);
 void add_bpf_map_types_hint(std::stringstream &hint);
 bool bpf_map_types_compatible(const SizedType &val_type, bpf_map_type kind);
+bool is_per_cpu_map_type(bpf_map_type kind);
+
+// The kernel's PCPU_MIN_UNIT_SIZE.
+constexpr size_t MAX_PERCPU_VALUE_SIZE = 32768;
 
 } // namespace bpftrace
