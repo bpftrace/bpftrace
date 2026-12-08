@@ -68,6 +68,11 @@ macro static_assert(cond, msg)
   }
 }
 
+macro is_percpu(@map)
+{
+  map_type(@map) == "percpuhash" || map_type(@map) == "percpulruhash"
+}
+
 macro check_key(@map, key, func)
 {
   if comptime is_scalar(@map) {
