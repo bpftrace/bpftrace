@@ -27,7 +27,7 @@ const std::unordered_set<std::string> &getAssignRewriteFuncs()
 const std::unordered_set<std::string> &getRawMapArgFuncs()
 {
   static std::unordered_set<std::string> RAW_MAP_ARG = {
-    "print", "clear", "zero", "len", "is_scalar",
+    "print", "clear", "zero", "len", "is_scalar", "map_type",
   };
   return RAW_MAP_ARG;
 }
@@ -243,9 +243,9 @@ void MapDefaultKey::visit(Call &call)
       // that require that map to have keys (conditionally for delete).
       if (call.func == "len") {
         checkCall(*map, true);
-      } else if (call.func == "is_scalar") {
+      } else if (call.func == "is_scalar" || call.func == "map_type") {
         if (call.vargs.size() != 1) {
-          call.addError() << "is_scalar() requires 1 argument ("
+          call.addError() << call.func << "() requires 1 argument ("
                           << call.vargs.size() << " provided)";
         }
       }
@@ -347,6 +347,9 @@ void MapScalarCheck::visit(Expression &expr)
   Visitor<MapScalarCheck>::visit(expr);
 
   if (auto *call = expr.as<Call>()) {
+    if (call->vargs.empty()) {
+      return;
+    }
     if (call->func == "is_scalar") {
       if (auto *map = call->vargs.at(0).as<Map>()) {
         auto val = metadata_.scalar.find(map->ident);
