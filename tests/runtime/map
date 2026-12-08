@@ -75,6 +75,10 @@ PROG let @a = percpulruhash(1); begin { @a[1] = count(); @a[2] = count();  }
 EXPECT_REGEX_NONE .*WARNING: Map full; can't update element.*
 EXPECT @a[2]: 1
 
+NAME map declaration percpulruhash aggregates across cpus
+PROG let @a = percpulruhash(1); profile:hz:997 { @a[1] = count(); @b = count(); } interval:ms:100 { exit(); } end { if (@a[1] == @b) { print("SUCCESS"); } }
+EXPECT SUCCESS
+
 NAME map declaration unused
 PROG let @a = percpuhash(1); begin {  }
 EXPECT_REGEX .*WARNING: Unused map: @a.*
