@@ -59,6 +59,8 @@ and this project adheres to
 #### Deprecated
 #### Removed
 #### Fixed
+- Fix map aggregations functions for `percpulruhash` map types.
+  - [#5481](https://github.com/bpftrace/bpftrace/pull/5481)
 - Avoid address space mismatch warnings when comparing values from kernel and user memory.
   - [#5470](https://github.com/bpftrace/bpftrace/pull/5470)
 - Resolve fields in anonymous userspace structs and unions from DWARF debug information.
