@@ -1253,6 +1253,9 @@ void TypeRuleCollector::visit(Call &call)
         }
       }
       return_type = CreateString(call_type_size);
+    } else if (call.func == "map_type") {
+      // Placeholder; AstTransformer replaces this call with a string literal
+      return_type = CreateString(1);
     } else if (call.func == "kptr" || call.func == "uptr") {
       resolver_.add_type_rule({
           .output = &call,

@@ -4,6 +4,7 @@
 #include "ast/passes/macro_expansion.h"
 #include "ast/passes/types/cast_creator.h"
 #include "ast/visitor.h"
+#include "bpfmap.h"
 #include "struct.h"
 #include "types.h"
 
@@ -12,6 +13,22 @@
 namespace bpftrace::ast {
 
 namespace {
+
+std::optional<std::string> get_map_type_str(const ASTContext &ast,
+                                            const std::string &ident,
+                                            const SizedType &key_type,
+                                            const SizedType &value_type)
+{
+  for (auto *decl : ast.root->map_decls) {
+    if (decl->ident == ident) {
+      return decl->bpf_type;
+    }
+  }
+  if (key_type.IsNoneTy() || value_type.IsNoneTy()) {
+    return std::nullopt;
+  }
+  return get_bpf_map_type_str(get_bpf_map_type(value_type));
+}
 
 class AstTransformer
     : public Visitor<AstTransformer, std::optional<Expression>> {
@@ -29,6 +46,7 @@ public:
   std::optional<Expression> visit(Cast &cast);
   std::optional<Expression> visit(Expression &expr);
   std::optional<Expression> visit(Binop &binop);
+  std::optional<Expression> visit(Call &call);
   std::optional<Expression> visit(Offsetof &offof);
   std::optional<Expression> visit(Sizeof &szof);
   std::optional<Expression> visit(Typeinfo &typeinfo);
@@ -148,6 +166,27 @@ std::optional<Expression> AstTransformer::visit(Binop &binop)
   } else {
     return ast_.make_node<Unop>(binop.loc, cast, Operator::LNOT);
   }
+}
+
+std::optional<Expression> AstTransformer::visit(Call &call)
+{
+  Visitor<AstTransformer, std::optional<Expression>>::visit(call);
+
+  if (call.func != "map_type" || call.vargs.size() != 1) {
+    return std::nullopt;
+  }
+  auto *map = call.vargs.at(0).as<Map>();
+  if (!map) {
+    return std::nullopt;
+  }
+  auto name = get_map_type_str(ast_,
+                               map->ident,
+                               get_type(get_map_key_name(map->ident)),
+                               get_type(get_map_value_name(map->ident)));
+  if (!name) {
+    return std::nullopt;
+  }
+  return ast_.make_node<String>(call.loc, *name);
 }
 
 std::optional<Expression> AstTransformer::visit(Cast &cast)

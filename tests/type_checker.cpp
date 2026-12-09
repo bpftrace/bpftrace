@@ -4847,6 +4847,33 @@ struct foo { int x; } kprobe:f { $x = (struct foo*)0; $y = (typeof(*$x))0; }
 )" });
 }
 
+TEST_F(TypeCheckerTest, map_type)
+{
+  test(R"(kprobe:f { @a = 1; static_assert(map_type(@a) == "hash"); })");
+  test(R"(kprobe:f { @a[1] = "a"; static_assert(map_type(@a) == "hash"); })");
+  test(
+      R"(kprobe:f { @a[1] = count(); static_assert(map_type(@a) == "percpuhash"); })");
+  test(
+      R"(kprobe:f { static_assert(map_type(@a) == "percpuhash"); @a = hist(1); })");
+  test(
+      R"(macro agg(@m) { @m[1] = sum(1) } kprobe:f { agg(@a); static_assert(map_type(@a) == "percpuhash"); })");
+  test(
+      R"(let @a = lruhash(2); kprobe:f { @a = 1; static_assert(map_type(@a) == "lruhash"); })");
+  test(
+      R"(let @a = percpulruhash(2); kprobe:f { @a = 1; static_assert(map_type(@a) == "percpulruhash"); })");
+  test(
+      R"(let @a = lruhash(2); kprobe:f { static_assert(map_type(@a) == "lruhash"); })");
+
+  test(R"(kprobe:f { @a = 1; static_assert(map_type(@a) == "percpuhash"); })",
+       Error{ "ERROR: Static assertion failed" });
+  test(R"(kprobe:f { $x = map_type(@a); })",
+       Error{ "ERROR: Undefined map: @a" });
+  test(R"(kprobe:f { @a = 1; $x = map_type(@a, 1); })",
+       Error{ "ERROR: map_type() requires 1 argument (2 provided)" });
+  test(R"(kprobe:f { $a = 1; $x = map_type($a); })",
+       Error{ "ERROR: map_type() expects a map argument" });
+}
+
 TEST_F(TypeCheckerTest, if_comptime)
 {
   test(R"(kprobe:f { @a = 1; if (comptime false) { @a[1] = 1; } })");
