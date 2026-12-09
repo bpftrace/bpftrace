@@ -579,6 +579,79 @@ std::vector<std::string> ProbeMatcher::get_probes_for_listing(
     const std::string& pattern,
     std::optional<pid_t> pid)
 {
+  if (pattern.find('@') != std::string::npos) {
+    return list_location_probes(pattern);
+  }
+  return list_wildcard_probes(pattern, pid);
+}
+
+std::vector<std::string> ProbeMatcher::list_location_probes(
+    const std::string& pattern)
+{
+  const auto at = pattern.find('@');
+  auto location = util::split_string(pattern.substr(0, at), ':');
+  const auto after_at = pattern.substr(at + 1);
+  const bool is_kprobe = !location.empty() &&
+                         probetype(location[0]) == ProbeType::kprobe;
+
+  // kprobe:[MODULE:]FUNC@[*] lists the source lines of FUNC
+  if (is_kprobe && (after_at.empty() || after_at == "*")) {
+    if (location.size() == 2 && !location[1].empty()) {
+      return list_function_source_lines(location[1], "");
+    }
+    if (location.size() == 3 && !location[1].empty() && !location[2].empty()) {
+      return list_function_source_lines(location[2], location[1]);
+    }
+  }
+
+  location.emplace_back("@");
+  for (auto& part : util::split_string(after_at, ':')) {
+    location.push_back(std::move(part));
+  }
+
+  if (location.size() > 1 && is_kprobe &&
+      is_source_location_traceable(location)) {
+    return { pattern };
+  }
+  return {};
+}
+
+std::vector<std::string> ProbeMatcher::list_function_source_lines(
+    const std::string& function,
+    const std::string& kernel_module)
+{
+  Dwarf* dwarf = bpftrace_->get_kernel_dwarf();
+  if (!dwarf) {
+    LOG(WARNING) << "No DWARF debug info found for kernel, cannot list "
+                    "source code locations";
+    return {};
+  }
+
+  auto lines = dwarf->list_function_lines(function, kernel_module);
+  if (!lines) {
+    LOG(WARNING) << lines.takeError();
+    return {};
+  }
+
+  const std::optional<std::string> module = kernel_module.empty()
+                                                ? std::nullopt
+                                                : std::optional(kernel_module);
+  if (!kernel_func_info_.is_traceable(function, module)) {
+    return {};
+  }
+
+  std::vector<std::string> results;
+  for (const auto& line : *lines) {
+    results.push_back("kprobe@" + line.source_file + ":" +
+                      std::to_string(line.line));
+  }
+  return results;
+}
+
+std::vector<std::string> ProbeMatcher::list_wildcard_probes(
+    const std::string& pattern,
+    std::optional<pid_t> pid)
+{
   std::vector<std::string> results;
 
   // Split the pattern by ':' to extract probe type and search components.
@@ -586,32 +659,6 @@ std::vector<std::string> ProbeMatcher::get_probes_for_listing(
   auto parts = util::split_string(pattern, ':');
   if (parts.empty()) {
     return results;
-  }
-
-  // Special case are location probes ("kprobe[:module]@file.c:line[:col]")
-  // For now, we do not support wildcards in location probes so just check that
-  // the location is attachable to.
-  if (auto at = pattern.find('@'); at != std::string::npos) {
-    auto prefix = pattern.substr(0, at);
-    auto colon = prefix.find(':');
-    std::vector<std::string> location{ prefix.substr(0, colon) };
-    if (colon != std::string::npos) {
-      location.push_back(prefix.substr(colon + 1));
-    }
-    if (probetype(location[0]) == ProbeType::kprobe &&
-        location.back().find(':') == std::string::npos) {
-      location.emplace_back("@");
-      for (auto& part : util::split_string(pattern.substr(at + 1), ':')) {
-        location.push_back(std::move(part));
-      }
-      if (is_source_location_traceable(location)) {
-        results.push_back(pattern);
-      }
-      return results;
-    }
-    if (colon == std::string::npos) {
-      return results;
-    }
   }
 
   // Build the search input from remaining parts.
