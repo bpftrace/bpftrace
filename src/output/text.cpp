@@ -290,6 +290,18 @@ struct TextEmitter<Value::OrderedMap> {
 };
 
 template <>
+struct TextEmitter<Value::PerCpu> {
+  static void emit(std::ostream &out, const Value::PerCpu &p)
+  {
+    for (const auto &[cpu, value] : p.values) {
+      out << "cpu " << cpu << ": ";
+      TextEmitter<Primitive>::emit(out, value);
+      out << std::endl;
+    }
+  }
+};
+
+template <>
 struct TextEmitter<Value::Stats> {
   static void emit(std::ostream &out, const Value::Stats &s)
   {
@@ -497,7 +509,8 @@ void TextOutput::map(const std::string &name, const Value &value)
 {
   if (std::holds_alternative<Value::Histogram>(value.variant) ||
       std::holds_alternative<std::vector<Value>>(value.variant) ||
-      std::holds_alternative<Value::TimeSeries>(value.variant)) {
+      std::holds_alternative<Value::TimeSeries>(value.variant) ||
+      std::holds_alternative<Value::PerCpu>(value.variant)) {
     // These are printed on separate lines.
     out_ << name << ":" << std::endl;
     TextEmitter<Value>::emit(out_, value);

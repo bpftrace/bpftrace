@@ -107,7 +107,8 @@ public:
            std::unique_ptr<Config> config = std::make_unique<Config>())
       : btf_(std::make_unique<BTF>(this)),
         feature_(std::make_unique<BPFfeature>(no_feature, *btf_)),
-        ncpus_(util::get_possible_cpus().size()),
+        possible_cpus_(util::get_possible_cpus()),
+        ncpus_(possible_cpus_.size()),
         max_cpu_id_(util::get_max_cpu_id()),
         config_(std::move(config)),
         ksyms_(*config_),
@@ -230,6 +231,7 @@ public:
     }
     return std::nullopt;
   }
+  std::vector<int> possible_cpus_;
   int ncpus_;
   int max_cpu_id_;
   std::unique_ptr<Config> config_;

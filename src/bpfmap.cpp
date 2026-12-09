@@ -1,5 +1,6 @@
 #include <algorithm>
 #include <cassert>
+#include <llvm/Support/MathExtras.h>
 #include <sstream>
 #include <unordered_map>
 
@@ -112,8 +113,14 @@ bool BpfMap::is_stack_map() const
 
 bool BpfMap::is_per_cpu_type() const
 {
-  return type() == BPF_MAP_TYPE_PERCPU_HASH ||
-         type() == BPF_MAP_TYPE_LRU_PERCPU_HASH;
+  return is_per_cpu_map_type(type());
+}
+
+size_t BpfMap::value_buffer_size(int nvalues) const
+{
+  size_t stride = is_per_cpu_type() ? llvm::alignTo(value_size_, 8)
+                                    : value_size_;
+  return stride * static_cast<size_t>(nvalues);
 }
 
 bool BpfMap::is_printable() const
@@ -142,8 +149,7 @@ std::vector<OpaqueValue> BpfMap::collect_keys() const
 Result<> BpfMap::zero_out(int nvalues) const
 {
   auto keys = collect_keys();
-  auto value_size = static_cast<size_t>(value_size_) *
-                    static_cast<size_t>(nvalues);
+  auto value_size = value_buffer_size(nvalues);
   auto zero = OpaqueValue::alloc(value_size, [&](void *data) {
     memset(data, 0, value_size);
   });
@@ -158,8 +164,7 @@ Result<> BpfMap::zero_out(int nvalues) const
 
 Result<> BpfMap::clear(int nvalues) const
 {
-  auto value_size = static_cast<size_t>(value_size_) *
-                    static_cast<size_t>(nvalues);
+  auto value_size = value_buffer_size(nvalues);
   return batch_walk_map(
       name_,
       "clear",
@@ -206,8 +211,7 @@ Result<> BpfMap::resize(uint32_t new_size) const
 
 Result<> BpfMap::for_each_elem(int nvalues, const MapElementCallback &fn) const
 {
-  auto value_size = static_cast<size_t>(value_size_) *
-                    static_cast<size_t>(nvalues);
+  auto value_size = value_buffer_size(nvalues);
   return batch_walk_map(
       name_,
       "lookup",
@@ -339,25 +343,20 @@ void add_bpf_map_types_hint(std::stringstream &hint)
   }
 }
 
+bool is_per_cpu_map_type(bpf_map_type kind)
+{
+  return kind == BPF_MAP_TYPE_PERCPU_HASH ||
+         kind == BPF_MAP_TYPE_LRU_PERCPU_HASH;
+}
+
 bool bpf_map_types_compatible(const SizedType &val_type, bpf_map_type kind)
 {
-  auto kind_from_stype = get_bpf_map_type(val_type);
-  if (kind_from_stype == kind) {
+  if (is_per_cpu_map_type(kind)) {
     return true;
   }
-  if ((kind_from_stype == BPF_MAP_TYPE_HASH ||
-       kind_from_stype == BPF_MAP_TYPE_LRU_HASH) &&
-      (kind == BPF_MAP_TYPE_HASH || kind == BPF_MAP_TYPE_LRU_HASH)) {
-    return true;
+  if (kind == BPF_MAP_TYPE_HASH || kind == BPF_MAP_TYPE_LRU_HASH) {
+    return !val_type.NeedsPercpuMap();
   }
-
-  if ((kind_from_stype == BPF_MAP_TYPE_PERCPU_HASH ||
-       kind_from_stype == BPF_MAP_TYPE_LRU_PERCPU_HASH) &&
-      (kind == BPF_MAP_TYPE_PERCPU_HASH ||
-       kind == BPF_MAP_TYPE_LRU_PERCPU_HASH)) {
-    return true;
-  }
-
   return false;
 }
 

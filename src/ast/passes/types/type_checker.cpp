@@ -1,4 +1,5 @@
 #include <bpf/bpf.h>
+#include <llvm/Support/MathExtras.h>
 #include <optional>
 #include <set>
 #include <string>
@@ -794,6 +795,13 @@ void TypeChecker::visit(Map &map)
                      << get_bpf_map_type_str(found_kind->second)
                      << ". Type from value/key type: "
                      << get_bpf_map_type_str(map_type);
+    } else if (is_per_cpu_map_type(found_kind->second) &&
+               llvm::alignTo(value_type.GetSize(), 8) > MAX_PERCPU_VALUE_SIZE) {
+      map.addError() << "Value type " << value_type << " ("
+                     << value_type.GetSize() << " bytes) is too large for a "
+                     << get_bpf_map_type_str(found_kind->second)
+                     << " map. The maximum value size is "
+                     << MAX_PERCPU_VALUE_SIZE << " bytes.";
     }
   }
 }

@@ -18,6 +18,7 @@
 #include "bpftrace.h"
 #include "btf_common.h"
 #include "mocks.h"
+#include "output/json.h"
 #include "output/text.h"
 #include "parser.h"
 #include "types.h"
@@ -1181,6 +1182,93 @@ string_map_4[3]: hello
 
     EXPECT_EQ(out.str(), tc.expected_output);
   }
+}
+
+TEST(bpftrace, print_per_cpu_map)
+{
+  // Each CPU's int32 value is padded to 8 bytes.
+  const MapElements key_values = {
+    { OpaqueValue::from<uint64_t>(2),
+      OpaqueValue::from<std::vector<int32_t>>({ -7, 0, 0, 0, 9, 0 }) },
+    { OpaqueValue::from<uint64_t>(1),
+      OpaqueValue::from<std::vector<int32_t>>({ 0, 0, 0, 0, 4, 0 }) },
+  };
+  auto map_info = MapInfo{ .key_type = CreateInt64(),
+                           .value_type = CreateInt32(),
+                           .detail = std::monostate{} };
+
+  auto print = [&](uint32_t top, bool json) {
+    std::stringstream out;
+    auto bpftrace = get_mock_bpftrace();
+    bpftrace->ncpus_ = 3;
+    bpftrace->possible_cpus_ = { 0, 2, 5 };
+    auto mock_map = std::make_unique<MockBpfMap>(BPF_MAP_TYPE_PERCPU_HASH,
+                                                 "per_cpu_map",
+                                                 sizeof(uint64_t),
+                                                 sizeof(int32_t));
+    EXPECT_CALL(*mock_map, collect_elements(testing::_))
+        .WillOnce(testing::Return(testing::ByMove(MapElements(key_values))));
+    bpftrace->resources.maps_info["per_cpu_map"] = map_info;
+    auto res = format(*bpftrace, no_c_defs, *mock_map, top, 0);
+    EXPECT_TRUE(bool(res));
+    if (json) {
+      output::JsonOutput(out).map(mock_map->name(), *res);
+    } else {
+      output::TextOutput(out, out).map(mock_map->name(), *res);
+    }
+    return out.str();
+  };
+
+  EXPECT_EQ(print(0, false), R"(per_cpu_map[1]:
+cpu 5: 4
+
+per_cpu_map[2]:
+cpu 0: -7
+cpu 5: 9
+
+)");
+  EXPECT_EQ(print(1, false), R"(per_cpu_map[2]:
+cpu 0: -7
+cpu 5: 9
+
+)");
+  EXPECT_EQ(
+      print(0, true),
+      R"({"type": "map", "data": {"per_cpu_map": {"1": {"5": 4}, "2": {"0": -7, "5": 9}}}})"
+      "\n");
+}
+
+TEST(bpftrace, print_per_cpu_scalar_map)
+{
+  const MapElements key_values = {
+    { OpaqueValue::from<uint64_t>(0),
+      OpaqueValue::string("hi", 8) + OpaqueValue::string("", 8) +
+          OpaqueValue::string("yo", 8) },
+  };
+  auto map_info = MapInfo{ .key_type = CreateInt64(),
+                           .value_type = CreateString(8),
+                           .detail = std::monostate{},
+                           .is_scalar = true };
+
+  std::stringstream out;
+  output::TextOutput output(out, out);
+  auto bpftrace = get_mock_bpftrace();
+  bpftrace->ncpus_ = 3;
+  bpftrace->possible_cpus_ = { 0, 1, 2 };
+  auto mock_map = std::make_unique<MockBpfMap>(
+      BPF_MAP_TYPE_PERCPU_HASH, "scalar", sizeof(uint64_t), 8);
+  EXPECT_CALL(*mock_map, collect_elements(testing::_))
+      .WillOnce(testing::Return(testing::ByMove(MapElements(key_values))));
+  bpftrace->resources.maps_info["scalar"] = map_info;
+  auto res = format(*bpftrace, no_c_defs, *mock_map, 0, 0);
+  EXPECT_TRUE(bool(res));
+  output.map(mock_map->name(), *res);
+
+  EXPECT_EQ(out.str(), R"(scalar:
+cpu 0: hi
+cpu 2: yo
+
+)");
 }
 
 TEST(bpftrace, print_lhist_map)
