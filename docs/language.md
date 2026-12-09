@@ -2231,7 +2231,7 @@ However, it’s best practice to declare maps up front as using the default can 
 
 #### Per-CPU Maps
 
-`percpuhash` and `percpulruhash` maps keep a separate copy of each value for every CPU. However, maps that use aggregations (e.g. `count()`, `sum()`, `hist()`) combine their values across all CPUs when they are read or printed. Reading or writing other values (e.g. integers, strings, tuples) inside a probe only accesses the copy for the CPU the probe is running on, which also applies to `for` loops and `print(@a[key])`.
+`percpuhash` and `percpulruhash` maps keep a separate copy of each value for every CPU. However, maps that use aggregations (e.g. `count()`, `sum()`, `hist()`) combine their values across all CPUs when they are read or printed. Reading or writing other values (e.g. integers, strings, tuples) inside a probe only accesses the copy for the CPU the probe is running on, which also applies to `for` loops and `print(@a[key])`. Use [`find_percpu`](stdlib.md#find_percpu) to read the value stored for a different CPU.
 
 Printing the whole map shows the value on each CPU:
 

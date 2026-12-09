@@ -481,6 +481,37 @@ kprobe:dummy {
 ```
 
 
+### find_percpu
+
+Looks up the value stored for a particular CPU in a per-CPU map.
+
+- `boolean find_percpu(map m, mapkey k, mapvalue result, uint32 cpu)`
+- `boolean find_percpu(map m, mapvalue result, uint32 cpu)`
+
+Like [`find`](#find), but reads the value stored for `cpu` instead of the CPU the probe is running on.
+Return `true` and set the passed scratch variable (result) if the key exists and `cpu` is a valid CPU id.
+Otherwise return `false` and don't mutate result.
+For scalar maps (e.g. no explicit keys), the key is omitted.
+
+The map must be declared as a `percpuhash` or `percpulruhash`, or hold `count()` or `sum()` values.
+Keys are shared by all CPUs, so `find_percpu` returns `true` with a zero value for CPUs that haven't written this key.
+
+```bpftrace
+let @last = percpuhash(100);
+
+tracepoint:syscalls:sys_enter_clock_nanosleep { @last[comm] = nsecs; }
+
+end {
+  let $val;
+  for $cpu : 0..ncpus() {
+    if (find_percpu(@last, "sleep", $val, $cpu) && $val != 0) {
+      printf("cpu %d: %llu\n", $cpu, $val);
+    }
+  }
+}
+```
+
+
 ### func
 
 Name of the current function being traced (kprobes,uprobes,fentry).

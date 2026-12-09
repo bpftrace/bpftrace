@@ -66,3 +66,74 @@ test:find_complex_key
     return 1;
   }
 }
+
+let @find_percpu = percpuhash(10);
+let @find_percpu_scalar = percpuhash(1);
+
+test:find_percpu
+{
+  let $val;
+  @find_percpu[1] = (int32)5;
+
+  if (!find_percpu(@find_percpu, 1, $val, cpu)) {
+    return 1;
+  } else {
+    if ($val != 5) {
+      return 1;
+    }
+  }
+
+  if (ncpus > 1) {
+    $other = cpu == 0 ? 1 : 0;
+    if (!find_percpu(@find_percpu, 1, $val, $other)) {
+      return 1;
+    } else {
+      if ($val != 0) {
+        return 1;
+      }
+    }
+  }
+
+  if find_percpu(@find_percpu, 2, $val, cpu) {
+    return 1;
+  }
+
+  if find_percpu(@find_percpu, 1, $val, 1000000) {
+    return 1;
+  }
+}
+
+test:find_percpu_scalar
+{
+  let $val;
+  @find_percpu_scalar = "hello";
+
+  if (!find_percpu(@find_percpu_scalar, $val, cpu)) {
+    return 1;
+  } else {
+    if ($val != "hello") {
+      return 1;
+    }
+  }
+
+  if find_percpu(@find_percpu_scalar, $val, 1000000) {
+    return 1;
+  }
+}
+
+test:find_percpu_aggregation
+{
+  let $count;
+  let $sum;
+  @find_count[1] = count();
+  @find_count[1] = count();
+  @find_sum = sum(-3);
+
+  if (!find_percpu(@find_count, 1, $count, cpu) || $count != 2) {
+    return 1;
+  }
+
+  if (!find_percpu(@find_sum, $sum, cpu) || $sum != -3) {
+    return 1;
+  }
+}

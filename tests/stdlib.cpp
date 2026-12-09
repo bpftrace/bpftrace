@@ -23,10 +23,17 @@ class StdlibTest : public testing::Test {
 protected:
   void test(std::string_view input, std::optional<Error> error = std::nullopt)
   {
+    ast::TypeMetadata types;
+    test(types, input, error);
+  }
+
+  void test(ast::TypeMetadata &types,
+            std::string_view input,
+            std::optional<Error> error = std::nullopt)
+  {
     auto mock_bpftrace = get_mock_bpftrace();
     BPFtrace &bpftrace = *mock_bpftrace;
     bpftrace.safe_mode_ = true;
-    ast::TypeMetadata types;
     ast::ASTContext ast("stdin", std::string(clean_prefix(input)));
 
     auto ok = run_semantic_passes(ast, bpftrace, types);
@@ -235,6 +242,74 @@ stdin:1:25-45: ERROR: always false
 kprobe:f { if (false) { fail("always false"); } }
                         ~~~~~~~~~~~~~~~~~~~~
 )" });
+}
+
+TEST_F(StdlibTest, find_percpu)
+{
+  ast::TypeMetadata types;
+
+  auto vd_ty = types.helpers.lookup<btf::Void>("void");
+  ASSERT_TRUE(bool(vd_ty));
+  auto vd_ptr = types.helpers.add<btf::Pointer>(*vd_ty);
+  ASSERT_TRUE(bool(vd_ptr));
+  auto uint32 = types.helpers.add<btf::Integer>("uint32", 4, 0);
+  ASSERT_TRUE(bool(uint32));
+
+  std::vector<std::pair<std::string, btf::ValueType>> args = {
+    { "map", btf::ValueType(*vd_ptr) },
+    { "key", btf::ValueType(*vd_ptr) },
+    { "cpu", btf::ValueType(*uint32) }
+  };
+  auto proto = types.helpers.add<btf::FunctionProto>(btf::ValueType(*vd_ptr),
+                                                     args);
+  ASSERT_TRUE(bool(proto));
+  auto func = types.helpers.add<btf::Function>("bpf_map_lookup_percpu_elem",
+                                               btf::Function::Linkage::Global,
+                                               *proto);
+  ASSERT_TRUE(bool(func));
+
+  test(
+      types,
+      R"(let @x = percpuhash(2); kprobe:f { @x[1] = "a"; let $y; if (find_percpu(@x, 1, $y, 0)) {} })");
+  test(
+      types,
+      R"(let @x = percpulruhash(1); kprobe:f { @x = (1, "a"); let $y; if (find_percpu(@x, $y, cpu)) {} })");
+  test(
+      types,
+      R"(kprobe:f { @x[1] = count(); let $y; if (find_percpu(@x, 1, $y, 0)) {} })");
+  test(types,
+       R"(kprobe:f { @x = sum(1); let $y; if (find_percpu(@x, $y, 0)) {} })");
+
+  for (const auto *agg : { "min(1)",
+                           "max(1)",
+                           "avg(1)",
+                           "stats(1)",
+                           "hist(1)",
+                           "lhist(1, 0, 10, 1)",
+                           "tseries(1, 1s, 10)" }) {
+    test(types,
+         std::string("kprobe:f { @x = ") + agg +
+             "; let $y; if (find_percpu(@x, $y, 0)) {} }",
+         Error{ "ERROR: find_percpu() only supports count() and sum() "
+                "aggregations" });
+  }
+  test(
+      types,
+      R"(kprobe:f { @x[1] = hist(1); let $y; if (find_percpu(@x, 1, $y, 0)) {} })",
+      Error{ "ERROR: find_percpu() only supports count() and sum() "
+             "aggregations" });
+  test(types,
+       R"(kprobe:f { @x[1] = 1; let $y; if (find_percpu(@x, 1, $y, 0)) {} })",
+       Error{ "ERROR: find_percpu() requires a percpuhash or percpulruhash "
+              "map" });
+  test(
+      types,
+      R"(let @x = percpuhash(1); kprobe:f { @x = 1; let $y; if (find_percpu(@x, 1, $y, 0)) {} })",
+      Error{ "ERROR: find_percpu() on a scalar map doesn't take a key" });
+  test(
+      types,
+      R"(let @x = percpuhash(1); kprobe:f { @x[1] = 1; let $y; if (find_percpu(@x, $y, 0)) {} })",
+      Error{ "ERROR: find_percpu() on a map with keys requires a key" });
 }
 
 TEST_F(StdlibTest, hist)

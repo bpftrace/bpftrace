@@ -10,6 +10,8 @@ and this project adheres to
 
 #### Breaking Changes
 #### Added
+- stdlib: Add `find_percpu()` to read the value stored for a particular CPU in a per-CPU map.
+  - [#5485](https://github.com/bpftrace/bpftrace/pull/5485)
 - Allow storing any value type in `percpuhash` and `percpulruhash` maps; printing these maps shows the value on each CPU.
   - [#5483](https://github.com/bpftrace/bpftrace/pull/5483)
 - `assert()` and `static_assert()` show source text if used without an explicit message
