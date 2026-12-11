@@ -2,6 +2,7 @@
 
 #include "bpfmap.h"
 #include "mocks.h"
+#include "output/json.h"
 #include "output/text.h"
 #include "types_format.h"
 #include "gtest/gtest.h"
@@ -9,6 +10,18 @@
 namespace bpftrace::test::output {
 
 static ast::CDefinitions no_c_defs; // Used for format below.
+
+TEST(JsonOutput, string_escapes)
+{
+  std::stringstream out;
+  ::bpftrace::output::JsonOutput output(out);
+  output.cat("café 東京 😀\x01\x1f\xff\xc3(");
+  output.attached_probes(26);
+  EXPECT_EQ(R"({"type": "cat", "data": "café 東京 😀\u0001\u001f\ufffd\ufffd("}
+{"type": "attached_probes", "count": 26, "data": {"probes": 26}}
+)",
+            out.str());
+}
 
 TEST(TextOutput, lhist_no_suffix)
 {

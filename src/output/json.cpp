@@ -1,5 +1,6 @@
-#include <iomanip>
+#include <sstream>
 #include <string>
+#include <string_view>
 
 #include "output/json.h"
 
@@ -22,10 +23,47 @@ struct JsonEmitter<bool> {
 
 template <>
 struct JsonEmitter<std::string> {
-  static void emit(std::ostream &out, const std::string &s)
+  static size_t multibyte_length(std::string_view s)
+  {
+    const auto lead = static_cast<unsigned char>(s.front());
+    if (lead < 0xc2 || lead > 0xf4) {
+      return 0;
+    }
+    const size_t len = lead < 0xe0 ? 2 : (lead < 0xf0 ? 3 : 4);
+    if (s.size() < len) {
+      return 0;
+    }
+    const auto second = static_cast<unsigned char>(s[1]);
+    // Exclude overlong sequences, surrogates and values above U+10FFFF.
+    if ((lead == 0xe0 && second < 0xa0) || (lead == 0xed && second >= 0xa0) ||
+        (lead == 0xf0 && second < 0x90) || (lead == 0xf4 && second >= 0x90)) {
+      return 0;
+    }
+    for (size_t i = 1; i < len; ++i) {
+      if ((static_cast<unsigned char>(s[i]) & 0xc0) != 0x80) {
+        return 0;
+      }
+    }
+    return len;
+  }
+
+  static void emit(std::ostream &out, std::string_view s)
   {
     out << "\"";
-    for (const char c : s) {
+    while (!s.empty()) {
+      const auto c = static_cast<unsigned char>(s.front());
+      if (c >= 0x80) {
+        const auto len = multibyte_length(s);
+        if (len == 0) {
+          out << "\\ufffd";
+          s.remove_prefix(1);
+        } else {
+          out.write(s.data(), len);
+          s.remove_prefix(len);
+        }
+        continue;
+      }
+      s.remove_prefix(1);
       switch (c) {
         case '"':
           out << "\\\"";
@@ -48,10 +86,9 @@ struct JsonEmitter<std::string> {
           break;
 
         default:
-          // c always >= '\x00'
-          if (c <= '\x1f') {
-            out << "\\u" << std::hex << std::setw(4) << std::setfill('0')
-                << static_cast<int>(c);
+          if (c <= 0x1f) {
+            constexpr char hex[] = "0123456789abcdef";
+            out << "\\u00" << hex[c >> 4] << hex[c & 0xf];
           } else {
             out << c;
           }
