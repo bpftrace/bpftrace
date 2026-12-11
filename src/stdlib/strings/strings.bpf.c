@@ -66,9 +66,6 @@ int __bpf_strnstr(const char *haystack,
   if (bpf_strnstr) {
     return bpf_strnstr(haystack, needle, haystack_size);
   }
-  if (needle_size > haystack_size) {
-    return -1;
-  }
   for (size_t i = 0; i < haystack_size; i++) {
     size_t j;
     if (haystack[i] == 0) {
@@ -79,10 +76,7 @@ int __bpf_strnstr(const char *haystack,
         return (int)i;
       }
       size_t k = i + j;
-      if (k > haystack_size) {
-        break;
-      }
-      if (haystack[k] != needle[j]) {
+      if (k >= haystack_size || haystack[k] != needle[j]) {
         break;
       }
     }

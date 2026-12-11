@@ -150,3 +150,15 @@ test:variable_present
     return 1;
   }
 }
+
+test:needle_with_larger_capacity
+{
+  let $needle : string[32] = "bc";
+  if (strstr("abc", $needle) != 1) {
+    return 1;
+  }
+  $needle = "bcd";
+  if strcontains("abc", $needle) {
+    return 1;
+  }
+}
