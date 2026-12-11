@@ -82,6 +82,8 @@ and this project adheres to
 #### Security
 #### Docs
 #### Tools
+- Count successful OpenSSL reads and writes correctly in `ssllatency.bt`.
+  - [#5500](https://github.com/bpftrace/bpftrace/pull/5500)
 - Report calls to `kill(0, sig)` in `killsnoop.bt`.
   - [#5493](https://github.com/bpftrace/bpftrace/pull/5493)
 - Skip empty intervals in the output of `swapin.bt`.
