@@ -93,22 +93,31 @@ struct JsonEmitter<std::vector<std::pair<K, V>>> {
         out << ", "; // N.B. Objects are spaced, see below.
       }
 
-      // Keys are always converted to strings. If this corresponds to a tuple
-      // string (e.g. "(1, 2)"), then we explicitly strip off the parentheses.
       std::string s;
-      if constexpr (std::is_same_v<std::decay_t<decltype(key)>, std::string>) {
+      if constexpr (std::is_same_v<K, std::string>) {
         s = key;
       } else {
-        std::stringstream ss;
-        ss << Primitive(key);
-        s = ss.str();
-        if (s.size() >= 2 && s[0] == '(' && s[s.size() - 1] == ')') {
-          s = s.substr(1, s.size() - 2);
+        auto append_part = [&](const Primitive &part) {
+          if (const auto *str = std::get_if<std::string>(&part.variant)) {
+            s += *str;
+            return;
+          }
+          std::stringstream ss;
+          ss << part;
+          auto text = ss.str();
+          std::erase(text, ' ');
+          s += text;
+        };
+        if (const auto *tuple = std::get_if<Primitive::Tuple>(&key.variant)) {
+          const char *sep = "";
+          for (const auto &part : tuple->values) {
+            s += sep;
+            append_part(part);
+            sep = ",";
+          }
+        } else {
+          append_part(key);
         }
-        // We also don't like spaces in the key, so we strip those too. Note
-        // that this is different from the text representation, which does
-        // still include spaces for most tuples.
-        std::erase(s, ' ');
       }
       JsonEmitter<std::string>::emit(out, s);
 
