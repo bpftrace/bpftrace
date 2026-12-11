@@ -76,23 +76,23 @@ def main(test_filter, allowlist_file, run_aot_tests):
         print(ok("[----------]") + " %d tests from %s\n" % (len(tests), fname))
     elapsed = time.time() - start_time
     total_tests -= len(skipped_tests)
+    failure_count = len(failed_tests) + len(timeouted_tests)
 
     print(ok("[==========]") + " %d tests from %d test cases ran. (%s ms total)" % (total_tests, len(test_suite), math.ceil(elapsed * 1000)))
-    print(ok("[  PASSED  ]") + " %d tests." % (total_tests - len(failed_tests)))
+    print(ok("[  PASSED  ]") + " %d tests." % (total_tests - failure_count))
 
     if skipped_tests:
         print(warn("[   SKIP   ]") + " %d tests, listed below:" % len(skipped_tests))
         for test_suite, test, status in skipped_tests:
             print(warn("[   SKIP   ]") + " %s.%s (%s)" % (test_suite, test.name, Runner.skip_reason(test, status)))
 
-    if failed_tests or timeouted_tests:
-        print(fail("[  FAILED  ]") + " %d tests, listed below:" % (len(failed_tests) + len(timeouted_tests)))
+    if failure_count:
+        print(fail("[  FAILED  ]") + " %d tests, listed below:" % failure_count)
         for failed_test in failed_tests:
             print(fail("[  FAILED  ]") + " %s" % failed_test)
         for timeouted_test in timeouted_tests:
             print(fail("[  TIMEOUT ]") + " %s" % timeouted_test)
 
-    if failed_tests or timeouted_tests:
         exit(1)
 
 
