@@ -181,8 +181,10 @@ add_custom_target(self_test_files ALL DEPENDS ${self_test_files})
 # Tools tests
 #
 add_custom_target(tools-parsing-test-file ALL
-  COMMAND ${CMAKE_COMMAND} -E copy_if_different
+  COMMAND ${CMAKE_COMMAND} -E create_symlink
     ${CMAKE_CURRENT_SOURCE_DIR}/tools-parsing-test.sh
     ${CMAKE_CURRENT_BINARY_DIR}/tools-parsing-test.sh
 )
-add_custom_target(tools-parsing-test COMMAND ./tools-parsing-test.sh)
+add_custom_target(tools-parsing-test COMMAND ./tools-parsing-test.sh
+  DEPENDS tools-parsing-test-file
+)
