@@ -70,7 +70,9 @@ foreach(filename ${BPF_HEADERS})
 endforeach()
 
 # Extract macro names from .bt files and build a macro-name-to-filename map.
-file(GLOB STDLIB_BT_SOURCES "${CMAKE_CURRENT_SOURCE_DIR}/*.bt")
+file(GLOB STDLIB_BT_SOURCES CONFIGURE_DEPENDS "*.bt")
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS
+  ${STDLIB_BT_SOURCES})
 set(STDLIB_MACROS "")
 set(SEEN_MACROS "")
 foreach(bt_file ${STDLIB_BT_SOURCES})
