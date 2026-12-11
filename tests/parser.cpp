@@ -3795,6 +3795,21 @@ begin { import "foo" print(1); }
 
 TEST(Parser, order_of_operations)
 {
+  test("begin { (1 < 2) + 4 }",
+       Program().WithProbe(Probe(
+           { "begin" },
+           { ExprStatement(Binop(Operator::PLUS,
+                                 Binop(Operator::LT, Integer(1), Integer(2)),
+                                 Integer(4))) })));
+
+  test("begin { 1 < (2 == 0) }",
+       Program().WithProbe(
+           Probe({ "begin" },
+                 { ExprStatement(
+                     Binop(Operator::LT,
+                           Integer(1),
+                           Binop(Operator::EQ, Integer(2), Integer(0)))) })));
+
   // Test multiplication has higher precedence than addition.
   test("kprobe:f { @x = 2 + 3 * 4; }",
        Program().WithProbe(
