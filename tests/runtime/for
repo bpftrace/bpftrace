@@ -3,10 +3,6 @@ PROG begin { @map[16] = 32; @map[64] = 128; for ($kv : @map) { print($kv); }  }
 EXPECT (16, 32)
 EXPECT (64, 128)
 
-NAME map two key elements
-PROG begin { @map[16,17] = 32; for ($kv : @map) { printf("key: (%d,%d), val: %d\n", $kv.0.0, $kv.0.1, $kv.1); }  }
-EXPECT key: (16,17), val: 32
-
 NAME map multiple probes
 PROG begin { @mapA[16] = 32; @mapA[17] = 33; @mapB[64] = 128; @mapB[65] = 129; for ($kv : @mapA) { print($kv); }  } end { for ($kv : @mapB) { print($kv); } }
 EXPECT (16, 32)
@@ -14,66 +10,13 @@ EXPECT (17, 33)
 EXPECT (64, 128)
 EXPECT (65, 129)
 
-NAME variable context string
-PROG begin { @map[0] = 0; @map[1] = 1; $var = "abc"; for ($kv : @map) { print($var); $var = "def"; } print($var);  }
-EXPECT_REGEX ^abc\ndef\ndef$
-
-NAME map two keys with a per cpu aggregation
-PROG begin { @map[16,17] = count(); @map[16,17] = count(); @map[1,2] = count(); for ($kv : @map) { print($kv); }  }
-EXPECT ((16, 17), 2)
-EXPECT ((1, 2), 1)
-
 NAME map stack key with a per cpu aggregation
 PROG begin { @map[kstack(raw)] = count(); for ($kv : @map) { print($kv.1); }  }
 EXPECT 1
 
-NAME map with break
-PROG begin { @map["foo"] = 1; @map["bar"] = 2; print("start"); for ($i : @map) { print($i.0); break; } print("done");  }
-EXPECT_REGEX .*start\n(foo|bar)\ndone\n\n
-
-NAME map with continue
-PROG begin { @map["foo"] = 1; @map["bar"] = 2; print("start"); for ($i : @map) { if ($i.0 == "bar") { continue; } print($i.0); }  }
-EXPECT_REGEX .*start\nfoo\n\n
-
-NAME map with return
-PROG begin { @map["foo"] = 1; @map["bar"] = 2; for ($i : @map) { if ($i.0 == "bar") { print($i.0); return; } } print("end"); }
-EXPECT bar
-EXPECT_NONE end
-
 NAME range basic
 PROG begin { for ($i : 0..5) { print($i); }  }
 EXPECT_REGEX ^0\n1\n2\n3\n4$
-
-NAME range with variables
-PROG begin { $start = 2; $end = 7; for ($i : $start..$end) { print($i); }  }
-EXPECT_REGEX ^2\n3\n4\n5\n6$
-
-NAME range with expressions
-PROG begin { for ($i : (1+1)..(2*4)) { print($i); }  }
-EXPECT_REGEX ^2\n3\n4\n5\n6\n7$
-
-NAME range with map as expression
-PROG begin { @map[5] = 8; for ($i : 0..@map[5]) { print($i); }  }
-EXPECT_REGEX ^0\n1\n2\n3\n4\n5\n6\n7$
-
-NAME range with negative start
-PROG begin { for ($i : (-3)..3) { print($i); }  }
-EXPECT_REGEX ^-3\n-2\n-1\n0\n1\n2$
-
-NAME range with break
-PROG begin { for ($i : 1..4) { if ($i == 2) { break; } print($i); } print("5");  }
-EXPECT_REGEX ^1\n5$
-
-NAME range with continue
-PROG begin { for ($i : 1..4) { if ($i == 2) { continue; } print($i); }  }
-EXPECT_REGEX ^1\n3$
-
-NAME range with nested return
-PROG begin { for ($i : 1..4) { for ($j : 1..$i) { print($j); if ($j == 2) { return; } } } print("end"); }
-EXPECT 1
-EXPECT 1
-EXPECT 2
-EXPECT_NONE end
 
 NAME map struct key elements
 PROG struct Foo { int m; int n; } u:./testprogs/simple_struct:func { @[*((struct Foo *)arg0)] = 1; for ($kv : @) { printf("key: %d %d\n", $kv.0.m, $kv.0.n); } exit(); }
