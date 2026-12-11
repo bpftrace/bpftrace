@@ -20,3 +20,9 @@ NAME uprobes - list Go uprobes (no arguments)
 REQUIRES testprogs/hello_go
 RUN {{BPFTRACE}} -l 'uprobe:./testprogs/hello_go:*'
 EXPECT_REGEX uprobe:./testprogs/hello_go:runtime.schedule
+
+NAME Go function entry
+REQUIRES testprogs/hello_go
+PROG uprobe:./testprogs/hello_go:main.main { print("Go main"); exit(); }
+EXPECT Go main
+AFTER ./testprogs/hello_go
