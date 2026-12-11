@@ -885,7 +885,7 @@ Buffer Formatter::visit(AssignScalarMapStatement& assignment)
   // Is this a compound operator?
   Expression* rhs = &assignment.expr;
   auto* binop = assignment.expr.as<Binop>();
-  if (binop && binop->left.is<Map>() &&
+  if (binop && !is_comparison_op(binop->op) && binop->left.is<Map>() &&
       *binop->left.as<Map>() == *assignment.map) {
     ops = opstr(*binop) + "=";
     rhs = &binop->right;
@@ -916,7 +916,7 @@ Buffer Formatter::visit(AssignMapStatement& assignment)
   // Is this a compound operator?
   Expression* rhs = &assignment.expr;
   auto* binop = assignment.expr.as<Binop>();
-  if (binop && binop->left.is<MapAccess>() &&
+  if (binop && !is_comparison_op(binop->op) && binop->left.is<MapAccess>() &&
       *binop->left.as<MapAccess>() == *assignment.map_access) {
     ops = opstr(*binop) + "=";
     rhs = &binop->right;
@@ -948,7 +948,7 @@ Buffer Formatter::visit(AssignVarStatement& assignment)
   std::string ops;
   Expression* rhs = &assignment.expr;
   auto* binop = assignment.expr.as<Binop>();
-  if (binop && binop->left.is<Variable>() &&
+  if (binop && !is_comparison_op(binop->op) && binop->left.is<Variable>() &&
       *binop->left.as<Variable>() == *assignment.var()) {
     ops = opstr(*binop) + "=";
     rhs = &binop->right;

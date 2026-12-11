@@ -79,6 +79,8 @@ and this project adheres to
   - [#5464](https://github.com/bpftrace/bpftrace/pull/5464)
 - Fix ternaries returning pointers, `username`, or `ksym` values, which produced a stack address instead of the selected value.
   - [#5479](https://github.com/bpftrace/bpftrace/pull/5479)
+- Keep assignments from comparisons valid when formatting.
+  - [#5507](https://github.com/bpftrace/bpftrace/pull/5507)
 #### Security
 #### Docs
 #### Tools

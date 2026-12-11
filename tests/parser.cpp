@@ -686,6 +686,23 @@ TEST(Parser, compound_map_assignment_binary_expr)
                      Binop(Operator::MINUS, Integer(2), Integer(1)))) })));
 }
 
+TEST(Parser, assignment_from_comparison)
+{
+  test(
+      "begin { $a = $a == 0; @a = @a < 1; @m[2] = @m[2] && 3; }",
+      Program().WithProbe(Probe(
+          { "begin" },
+          { AssignVarStatement(Variable("$a"),
+                               Binop(Operator::EQ, Variable("$a"), Integer(0))),
+            AssignScalarMapStatement(
+                Map("@a"), Binop(Operator::LT, Map("@a"), Integer(1))),
+            AssignMapStatement(Map("@m"),
+                               Integer(2),
+                               Binop(Operator::LAND,
+                                     MapAccess(Map("@m"), Integer(2)),
+                                     Integer(3))) })));
+}
+
 TEST(Parser, booleans)
 {
   test("kprobe:do_nanosleep { $x = true; }",
