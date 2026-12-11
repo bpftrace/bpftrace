@@ -63,6 +63,8 @@ and this project adheres to
 #### Fixed
 - Fix map aggregations functions for `percpulruhash` map types.
   - [#5481](https://github.com/bpftrace/bpftrace/pull/5481)
+- Preserve spaces and parentheses in string keys when printing maps as JSON.
+  - [#5505](https://github.com/bpftrace/bpftrace/pull/5505)
 - Avoid address space mismatch warnings when comparing values from kernel and user memory.
   - [#5470](https://github.com/bpftrace/bpftrace/pull/5470)
 - Resolve fields in anonymous userspace structs and unions from DWARF debug information.
