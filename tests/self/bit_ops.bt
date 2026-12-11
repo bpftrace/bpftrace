@@ -19,3 +19,13 @@ test:bitwise_not
     return 1;
   }
 }
+
+test:is_big_endian
+{
+  let $word : uint16 = 0x0102;
+  $first = *((uint8*)(&$word));
+  $expected = is_big_endian() ? 1 : 2;
+  if ($first != $expected) {
+    return 1;
+  }
+}

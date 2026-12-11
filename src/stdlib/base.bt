@@ -513,6 +513,15 @@ macro has_key(@map, key)
   (bool)helper::bpf_map_lookup_elem((void*)(&@map), (void*)(&$key))
 }
 
+// :summary Returns true if the host stores integers in big endian byte order.
+// :variant bool is_big_endian()
+//
+// **compile time**
+macro is_big_endian()
+{
+  __builtin_is_big_endian
+}
+
 // :summary Checks whether a pointer encodes a kernel error.
 // :variant bool is_err(void * ptr)
 // Returns true if the pointer is an `ERR_PTR`, i.e. it encodes a kernel error code.

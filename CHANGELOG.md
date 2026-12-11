@@ -10,6 +10,8 @@ and this project adheres to
 
 #### Breaking Changes
 #### Added
+- Add `is_big_endian()` to check the host byte order at compile time.
+  - [#5467](https://github.com/bpftrace/bpftrace/pull/5467)
 - `assert()` and `static_assert()` show source text if used without an explicit message
   - [#5451](https://github.com/bpftrace/bpftrace/pull/5451)
 - stdlib: Add `source_text()` to obtain expression source text without evaluating it.
