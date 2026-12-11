@@ -84,6 +84,8 @@ and this project adheres to
 #### Tools
 - Report calls to `kill(0, sig)` in `killsnoop.bt`.
   - [#5493](https://github.com/bpftrace/bpftrace/pull/5493)
+- Report the latency histograms in `biostacks.bt` in microseconds.
+  - [#5499](https://github.com/bpftrace/bpftrace/pull/5499)
 - Skip empty intervals in the output of `swapin.bt`.
   - [#5468](https://github.com/bpftrace/bpftrace/pull/5468)
 - gethostlatency.bt: gethostbyaddr: Add IPv6 support, fix IP address printing
