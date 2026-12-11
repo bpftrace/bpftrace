@@ -37,7 +37,7 @@ TMP="${OUT}/tmp"
 
 echo "Using '$OUT' as assert dir"
 
-set -e
+set -eo pipefail
 
 info "Staging tools"
 
