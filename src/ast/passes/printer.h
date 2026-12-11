@@ -144,7 +144,8 @@ private:
                      const std::string &sep,
                      MetadataIndex &metadata,
                      size_t max_width,
-                     bool bare = false);
+                     bool bare = false,
+                     bool bare_comparisons = true);
 
   FormatMode mode;
   MetadataIndex &metadata;
