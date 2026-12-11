@@ -982,7 +982,15 @@ int main(int argc, char* argv[])
       }
       ast::Printer printer(ast, out, ast::FormatMode::Full);
       printer.visit(ast.root);
-      std::filesystem::rename(file->path(), args.output_file);
+      out.close();
+      if (!out) {
+        LOG(ERROR) << "failed to write '" << file->path() << "'";
+        return 1;
+      }
+      if (auto result = file->replace(args.output_file); !result) {
+        LOG(ERROR) << result.takeError();
+        return 1;
+      }
     } else {
       ast::Printer printer(ast, std::cout, ast::FormatMode::Full);
       printer.visit(ast.root);
