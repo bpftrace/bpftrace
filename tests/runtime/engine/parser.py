@@ -1,6 +1,7 @@
 #!/usr/bin/python3
 
 from collections import namedtuple
+from itertools import chain
 import os
 import platform
 import re
@@ -94,40 +95,37 @@ class TestParser(object):
         test_lines = []
         test_suite = file_name.split('/')[-1]
         with open (file_name, 'r') as file:
-            lines = file.readlines()
-            line_num = 0
-            for line in lines:
-                line_num += 1
+            for line in chain(file, ['\n']):
                 if line.startswith("#"):
                     continue
                 if line != '\n':
                     test_lines.append(line)
-                if line == '\n' or line_num == len(lines):
-                    if test_lines:
-                        test_struct = TestParser.__read_test_struct(test_lines, test_suite)
-                        # Build set of current host's architecture identifiers and endianness
-                        host_arch_identifiers = {
-                            platform.machine().lower(),
-                            "be" if sys.byteorder == "big" else "le",
-                        }
-                        # Check if test should run based on ARCH directive
-                        should_run_test = True
-                        if test_struct.arch:
-                            # Separate positive and negative arch requirements
-                            positive_archs = set()
-                            negative_archs = set()
-                            for arch in test_struct.arch:
-                                if arch.startswith('!'):
-                                    negative_archs.add(arch[1:])
-                                else:
-                                    positive_archs.add(arch)
-                            if positive_archs:
-                                should_run_test = bool(host_arch_identifiers.intersection(positive_archs))
-                            if negative_archs and should_run_test:
-                                should_run_test = not bool(host_arch_identifiers.intersection(negative_archs))
-                        if should_run_test:
-                            tests.append(test_struct)
-                        test_lines = []
+                    continue
+                if test_lines:
+                    test_struct = TestParser.__read_test_struct(test_lines, test_suite)
+                    # Build set of current host's architecture identifiers and endianness
+                    host_arch_identifiers = {
+                        platform.machine().lower(),
+                        "be" if sys.byteorder == "big" else "le",
+                    }
+                    # Check if test should run based on ARCH directive
+                    should_run_test = True
+                    if test_struct.arch:
+                        # Separate positive and negative arch requirements
+                        positive_archs = set()
+                        negative_archs = set()
+                        for arch in test_struct.arch:
+                            if arch.startswith('!'):
+                                negative_archs.add(arch[1:])
+                            else:
+                                positive_archs.add(arch)
+                        if positive_archs:
+                            should_run_test = bool(host_arch_identifiers.intersection(positive_archs))
+                        if negative_archs and should_run_test:
+                            should_run_test = not bool(host_arch_identifiers.intersection(negative_archs))
+                    if should_run_test:
+                        tests.append(test_struct)
+                    test_lines = []
 
         return (test_suite, tests)
 
@@ -163,7 +161,7 @@ class TestParser(object):
                 # previous line
 
                 # Remove the leading whitespace and the trailing newline
-                line = item[len(prev_item_name) + 1:-1]
+                line = item[len(prev_item_name) + 1:].rstrip('\n')
                 if prev_item_name == 'PROG':
                     prog += '\n' + line
                     continue
