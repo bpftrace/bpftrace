@@ -32,6 +32,44 @@ size_t multibyte_length(std::string_view s)
   return len;
 }
 
+void write_map_key(std::ostream &out, const Primitive &key, bool nested = false)
+{
+  auto write_values = [&](const std::vector<Primitive> &values) {
+    const char *sep = "";
+    for (const auto &value : values) {
+      out << sep;
+      write_map_key(out, value, true);
+      sep = ",";
+    }
+  };
+
+  if (const auto *tuple = std::get_if<Primitive::Tuple>(&key.variant)) {
+    if (nested) {
+      out << '(';
+    }
+    write_values(tuple->values);
+    if (nested) {
+      out << ')';
+    }
+  } else if (const auto *array = std::get_if<Primitive::Array>(&key.variant)) {
+    out << '[';
+    write_values(array->values);
+    out << ']';
+  } else if (const auto *record = std::get_if<Primitive::Record>(
+                 &key.variant)) {
+    out << '{';
+    const char *sep = "";
+    for (const auto &[field, value] : record->fields) {
+      out << sep << '.' << field << '=';
+      write_map_key(out, value, true);
+      sep = ",";
+    }
+    out << '}';
+  } else {
+    out << key;
+  }
+}
+
 } // namespace
 
 template <typename T>
@@ -134,25 +172,13 @@ struct JsonEmitter<std::vector<std::pair<K, V>>> {
         out << ", "; // N.B. Objects are spaced, see below.
       }
 
-      // Keys are always converted to strings. If this corresponds to a tuple
-      // string (e.g. "(1, 2)"), then we explicitly strip off the parentheses.
-      std::string s;
-      if constexpr (std::is_same_v<std::decay_t<decltype(key)>, std::string>) {
-        s = key;
+      if constexpr (std::is_same_v<K, std::string>) {
+        JsonEmitter<std::string>::emit(out, key);
       } else {
-        std::stringstream ss;
-        ss << Primitive(key);
-        s = ss.str();
-        if (s.size() >= 2 && s[0] == '(' && s[s.size() - 1] == ')') {
-          s = s.substr(1, s.size() - 2);
-        }
-        // We also don't like spaces in the key, so we strip those too. Note
-        // that this is different from the text representation, which does
-        // still include spaces for most tuples.
-        std::erase(s, ' ');
+        std::ostringstream ss;
+        write_map_key(ss, key);
+        JsonEmitter<std::string>::emit(out, ss.view());
       }
-      JsonEmitter<std::string>::emit(out, s);
-
       // Leave the values as they are.
       out << ": ";
       JsonEmitter<std::decay_t<decltype(value)>>::emit(out, value);

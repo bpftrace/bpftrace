@@ -23,6 +23,24 @@ TEST(JsonOutput, string_escapes)
             out.str());
 }
 
+TEST(JsonOutput, record_map_key_with_string_array)
+{
+  using ::bpftrace::output::Primitive;
+  using ::bpftrace::output::Value;
+  Primitive::Array names{ { std::string("a b"), std::string("(c)") } };
+  Primitive::Record key{ { { "names", names }, { "count", uint64_t{ 2 } } } };
+  Value::OrderedMap map;
+  map.values.emplace_back(key, uint64_t{ 1 });
+
+  std::ostringstream out;
+  ::bpftrace::output::JsonOutput output(out);
+  output.map("@m", map);
+  EXPECT_EQ(
+      R"({"type": "map", "data": {"@m": {"{.names=[a b,(c)],.count=2}": 1}}}
+)",
+      out.str());
+}
+
 TEST(TextOutput, lhist_no_suffix)
 {
   std::stringstream out;
