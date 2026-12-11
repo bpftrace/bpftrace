@@ -86,6 +86,8 @@ and this project adheres to
   - [#5468](https://github.com/bpftrace/bpftrace/pull/5468)
 - gethostlatency.bt: gethostbyaddr: Add IPv6 support, fix IP address printing
   - [#5414](https://github.com/bpftrace/bpftrace/pull/5414)
+- Fix destination port reporting on big endian hosts in the TCP tools.
+  - [#5488](https://github.com/bpftrace/bpftrace/pull/5488)
 
 
 ## [0.27.1] 2026-10-24
