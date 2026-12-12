@@ -41,6 +41,11 @@ RUN {{BPFTRACE}} -l -p {{BEFORE_PID}} | grep -e '^uprobe'
 EXPECT_REGEX uprobe:.*/bpftrace-unshare-mountns-test/uprobe_test:uprobeFunction1
 BEFORE ./testprogs/mountns_wrapper uprobe_test
 
+NAME resolve an executable from the target PATH
+RUN {{BPFTRACE}} -p {{BEFORE_PID}} -e 'uprobe:uprobe_test:uprobeFunction1 { print(42); exit(); }'
+EXPECT 42
+BEFORE env -i PYTHONPATH=/unused PATH=/tmp/bpftrace-unshare-mountns-test ./testprogs/mountns_wrapper uprobe_test
+
 NAME uprobes - attach to probe for executable in separate mount namespace
 RUN {{BPFTRACE}} -e 'uprobe:/tmp/bpftrace-unshare-mountns-test/uprobe_test:uprobeFunction1 { printf("here\n" ); exit(); }' -p {{BEFORE_PID}}
 EXPECT Attached 1 probe
