@@ -82,7 +82,7 @@ tracepoint:syscalls:sys_enter_tgkill
 tracepoint:syscalls:sys_exit_kill,
 tracepoint:syscalls:sys_exit_tkill,
 tracepoint:syscalls:sys_exit_tgkill
-/@tpid[tid]/
+/has_key(@tpid, tid)/
 {
   printf("%-15s %8d %-16s", strftime("%H:%M:%S.%f", nsecs), pid, comm);
   if (!has_key(@SIG_STR, @tsig[tid])) {
