@@ -80,10 +80,11 @@ macro abs_path(path, max_path_depth)
     path
   } else {
     let $abspath : string[1024] = "";
-    let $cwd : string[1024] = "";
 
-    $cwd = cwd(max_path_depth);
-    $abspath = str_concat($cwd, "/");
+    $abspath = cwd(max_path_depth);
+    if ($abspath != "/") {
+      $abspath = str_concat($abspath, "/");
+    }
     $abspath = str_concat($abspath, path);
 
     $abspath

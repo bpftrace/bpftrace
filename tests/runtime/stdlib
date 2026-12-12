@@ -98,6 +98,10 @@ EXPECT { .m = 2, .n = 3 }
 TIMEOUT 4
 AFTER ./testprogs/simple_struct
 
+NAME abs_path from root
+RUN cd / && {{BPFTRACE}} -e 'begin { print(abs_path("a.out", 32)) }'
+EXPECT /a.out
+
 NAME abs_path
 PROG begin { print(abs_path("a.out", 32)); }
 EXPECT {{CWD}}/a.out

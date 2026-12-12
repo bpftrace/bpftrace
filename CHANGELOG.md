@@ -65,6 +65,8 @@ and this project adheres to
   - [#5481](https://github.com/bpftrace/bpftrace/pull/5481)
 - Avoid address space mismatch warnings when comparing values from kernel and user memory.
   - [#5470](https://github.com/bpftrace/bpftrace/pull/5470)
+- Avoid a second leading slash when `abs_path()` resolves a name from the root directory.
+  - [#5495](https://github.com/bpftrace/bpftrace/pull/5495)
 - Resolve fields in anonymous userspace structs and unions from DWARF debug information.
   - [#5463](https://github.com/bpftrace/bpftrace/pull/5463)
 - Resolve source location probes to the compilation unit built from the file, not a unit that includes it.
