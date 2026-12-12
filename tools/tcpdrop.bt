@@ -82,10 +82,11 @@ tracepoint:skb:kfree_skb
       $saddr = ntop($sk.__sk_common.skc_v6_rcv_saddr.in6_u.u6_addr8);
     }
     $lport = $sk.__sk_common.skc_num;
+    // skc_dport is in network byte order.
     $dport = $sk.__sk_common.skc_dport;
-
-    // Destination port is big endian, it must be flipped
-    $dport = bswap($dport);
+    if (!is_big_endian()) {
+      $dport = bswap($dport);
+    }
 
     $state = $sk.__sk_common.skc_state;
     $statestr = @tcp_states[$state];
