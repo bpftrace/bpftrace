@@ -30,8 +30,10 @@ function set_tooldir() {
 function do_test() {
   local file="$1"
   local probes
-  if ! probes="$($BPFTRACE_EXECUTABLE -l "$file")"; then
+  if ! probes="$(BPFTRACE_MISSING_PROBES=ignore "$BPFTRACE_EXECUTABLE" -l "$file")"; then
     echo "$file    failed, unable to list probes";
+    EXIT_STATUS=1
+    return
   fi
   if [[ -z "$probes" ]]; then
     echo "$file    skipped";
