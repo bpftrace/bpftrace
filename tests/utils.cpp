@@ -201,6 +201,24 @@ TEST(utils, wildcard_match)
   EXPECT_EQ(wildcard_match("foobarbiz", tokens_foo_biz, false, false), true);
 }
 
+TEST(utils, wildcard_suffix)
+{
+  EXPECT_TRUE(wildcard_match("foo_bar_bar", { "bar" }, true, false));
+  EXPECT_TRUE(wildcard_match("foo_bar_bar", { "foo", "bar" }, false, false));
+  EXPECT_TRUE(
+      wildcard_match("foo_bar_bar_bar", { "foo", "bar", "bar" }, false, false));
+  EXPECT_FALSE(wildcard_match("foo_bar_baz", { "foo", "bar" }, false, false));
+  EXPECT_FALSE(wildcard_match("aba", { "ab", "ba" }, false, false));
+  EXPECT_FALSE(wildcard_match("foofoo", { "foo" }, false, false));
+
+  bool start = true, end = true;
+  auto tokens = get_wildcard_tokens("", start, end);
+  EXPECT_TRUE(wildcard_match("", tokens, start, end));
+  EXPECT_FALSE(wildcard_match("foo", tokens, start, end));
+  tokens = get_wildcard_tokens("**", start, end);
+  EXPECT_TRUE(wildcard_match("foo", tokens, start, end));
+}
+
 static void symlink_test_binary(const std::string &destination)
 {
   if (symlink("/proc/self/exe", destination.c_str())) {

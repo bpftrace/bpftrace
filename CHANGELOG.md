@@ -69,6 +69,8 @@ and this project adheres to
   - [#5495](https://github.com/bpftrace/bpftrace/pull/5495)
 - Resolve fields in anonymous userspace structs and unions from DWARF debug information.
   - [#5463](https://github.com/bpftrace/bpftrace/pull/5463)
+- Match probe names with repeated suffixes when expanding wildcards.
+  - [#5510](https://github.com/bpftrace/bpftrace/pull/5510)
 - Resolve source location probes to the compilation unit built from the file, not a unit that includes it.
   - [#5415](https://github.com/bpftrace/bpftrace/pull/5415)
 - Fix substring searches when the needle has more storage than the haystack on kernels without `bpf_strnstr`.
