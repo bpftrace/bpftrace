@@ -3,6 +3,7 @@
 import json
 import math
 import subprocess
+import shlex
 import signal
 import sys
 import os
@@ -114,17 +115,13 @@ class Runner(object):
             raise ValueError("Invalid skip reason: %d" % status)
 
     @staticmethod
-    def prepare_bpf_call(test, nsenter=[]):
-        nsenter_prefix = (" ".join(nsenter) + " ") if len(nsenter) > 0 else ""
-
+    def prepare_bpf_call(test):
         if test.run:
-            ret = re.sub("{{BPFTRACE}}", BPFTRACE_BIN + " --verify-llvm-ir", test.run)
-
-            return nsenter_prefix + ret
+            return re.sub("{{BPFTRACE}}", BPFTRACE_BIN + " --verify-llvm-ir", test.run)
         else:  # PROG
             use_json = "-q -f json" if (len(test.expects) > 0 and test.expects[0].mode == "json") else ""
             escaped_prog = test.prog.replace("'", "'\\''")
-            cmd = nsenter_prefix + "{} {} --verify-llvm-ir -e '{}'".format(BPFTRACE_BIN, use_json, escaped_prog)
+            cmd = "{} {} --verify-llvm-ir -e '{}'".format(BPFTRACE_BIN, use_json, escaped_prog)
             # We're only reusing PROG-directive tests for AOT tests
             if test.suite == 'aot':
                 return cmd + " --aot /tmp/tmpprog.btaot && /tmp/tmpprog.btaot"
@@ -243,8 +240,10 @@ class Runner(object):
         bpf_call = "[unknown]"
         failed_expects = []
 
-        def get_pid_ns_cmd(cmd):
-            return nsenter + [os.path.abspath(x) for x in cmd.split()]
+        def shell_command(cmd):
+            if nsenter:
+                return shlex.join(nsenter + ["sh", "-c", cmd])
+            return cmd
 
         def localize_timestamps(fmt):
             if test.localize_ts < 0:
@@ -361,14 +360,14 @@ class Runner(object):
                     if not lines:
                         raise TimeoutError(f'Timed out waiting create a new PID namespace')
 
-                    nsenter.extend(["nsenter", "-p", "-m", "-t", lines[0].strip()])
+                    nsenter.extend(["nsenter", "-p", "-m", "--wd=.", "-t", lines[0].strip()])
 
                     # This is the only one we need to add to befores as killing the
                     # unshare process will kill the whole process subtree with "--kill-child"
                     befores.append(unshare_out)
                     for before in test.befores[1:]:
                         child_name = os.path.basename(before.strip().split()[0])[:15]
-                        before = subprocess.Popen(get_pid_ns_cmd(before),
+                        before = subprocess.Popen(nsenter + before.split(),
                                                 start_new_session=True,
                                                 universal_newlines=True,
                                                 stdout=subprocess.PIPE,
@@ -394,7 +393,7 @@ class Runner(object):
                     if not Runner.__wait_for_children(os.getpid(), test.timeout, "comm", found_all_children):
                         raise TimeoutError(f'Timed out waiting for BEFORE(s) {test.befores}')
 
-            bpf_call = Runner.prepare_bpf_call(test, nsenter)
+            bpf_call = Runner.prepare_bpf_call(test)
             if test.befores and '{{BEFORE_PID}}' in bpf_call:
                 if test.new_pidns:
                     # This can be fixed in the future if needed
@@ -413,7 +412,7 @@ class Runner(object):
             }
             env.update(test.env)
             p = subprocess.Popen(
-                bpf_call,
+                shell_command(bpf_call),
                 shell=True,
                 stdout=subprocess.PIPE,
                 stderr=subprocess.STDOUT,
@@ -436,8 +435,8 @@ class Runner(object):
                         output = ""  # ignore earlier ouput
                     signal.alarm(test.timeout)
                     if test.after:
-                        after_cmd = get_pid_ns_cmd(test.after) if test.new_pidns else test.after
-                        after = subprocess.Popen(after_cmd, shell=True,
+                        after = subprocess.Popen(shell_command(test.after),
+                                                 shell=True,
                                                  start_new_session=True,
                                                  universal_newlines=True,
                                                  stdout=subprocess.PIPE,
