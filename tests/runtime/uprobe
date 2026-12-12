@@ -61,6 +61,10 @@ RUN {{BPFTRACE}} -e 'uprobe:*:uprobeFunc* { printf("here\n" ); exit(); }' -p {{B
 EXPECT here
 BEFORE ./testprogs/uprobe_test
 
+NAME list probes in group executable binary
+RUN file=$(mktemp) && trap 'rm -f "$file"' EXIT && install -m 450 ./testprogs/uprobe_test "$file" && {{BPFTRACE}} -l "uprobe:$file:uprobeFunction1"
+EXPECT_REGEX ^uprobe:.*:uprobeFunction1$
+
 NAME uprobes - list probes in non-executable library
 RUN {{BPFTRACE}} -l 'uprobe:./testlibs/libsimple.so:fun'
 EXPECT uprobe:./testlibs/libsimple.so:fun
