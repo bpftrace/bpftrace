@@ -79,6 +79,8 @@ and this project adheres to
   - [#5458](https://github.com/bpftrace/bpftrace/pull/5458)
 - Error locations for casts and for expressions with a parenthesized leading operand.
   - [#5459](https://github.com/bpftrace/bpftrace/pull/5459)
+- Preserve comparison grouping when formatting expressions.
+  - [#5506](https://github.com/bpftrace/bpftrace/pull/5506)
 - Print identical warnings and errors once, not once per attach point, in a probe with several attach points.
   - [#5464](https://github.com/bpftrace/bpftrace/pull/5464)
 - Fix ternaries returning pointers, `username`, or `ksym` values, which produced a stack address instead of the selected value.
