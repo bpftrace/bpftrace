@@ -30,6 +30,10 @@ NAME printf_length_modifiers
 PROG begin { $x = 0x12345678abcdef; printf("%hhx %hx %x %jx\n", $x, $x, $x, $x);  }
 EXPECT ef cdef 78abcdef 12345678abcdef
 
+NAME printf_signed_byte
+PROG begin { printf("%hhd %hhi %hhd %hhu\n", 127, 128, 255, 255); }
+EXPECT 127 -128 -1 255
+
 NAME printf_char
 PROG begin { printf("%c%c%c%c\n", 0x41, 0x42, 0x43, 0x44);  }
 EXPECT ABCD
