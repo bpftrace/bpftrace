@@ -76,7 +76,12 @@ EXPECT_REGEX_NONE .*WARNING: Map full; can't update element.*
 EXPECT @a[2]: 1
 
 NAME map declaration percpulruhash aggregates across cpus
-PROG let @a = percpulruhash(1); profile:hz:997 { @a[1] = count(); @b = count(); } interval:ms:100 { exit(); } end { if (@a[1] == @b) { print("SUCCESS"); } }
+# Insert the keys before the profile probe runs on multiple CPUs.
+PROG let @a = percpulruhash(1);
+     begin { @a[1] = count(); @b = count(); }
+     profile:hz:997 { @a[1] = count(); @b = count(); }
+     interval:ms:100 { exit(); }
+     end { if (@b > 1 && @a[1] == @b) { print("SUCCESS"); } }
 EXPECT SUCCESS
 
 NAME map declaration unused
