@@ -2,9 +2,9 @@
 // statsnoop	Trace stat() syscalls.
 // 		For Linux, uses bpftrace and eBPF.
 //
-// This traces the tracepoints for statfs(), statx(), newstat(), and
-// newlstat(). These aren't the only the stat syscalls: if you are missing
-// activity, you may need to add more variants.
+// This traces statfs(), statx(), newstat(), newlstat(), and the fstatat()
+// variants exposed by the kernel. Other pathname calls, such as stat64(),
+// lstat64(), and statfs64(), can use separate tracepoints.
 //
 // Example of usage:
 //
@@ -80,6 +80,7 @@ tracepoint:syscalls:sys_enter_statfs
 }
 
 tracepoint:syscalls:sys_enter_statx,
+tracepoint:syscalls:sys_enter_*fstatat*,
 tracepoint:syscalls:sys_enter_newstat,
 tracepoint:syscalls:sys_enter_newlstat
 {
@@ -88,6 +89,7 @@ tracepoint:syscalls:sys_enter_newlstat
 
 tracepoint:syscalls:sys_exit_statfs,
 tracepoint:syscalls:sys_exit_statx,
+tracepoint:syscalls:sys_exit_*fstatat*,
 tracepoint:syscalls:sys_exit_newstat,
 tracepoint:syscalls:sys_exit_newlstat
 /@filename[tid]/
