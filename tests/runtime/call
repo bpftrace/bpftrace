@@ -69,6 +69,10 @@ NAME printf_lead_zeros
 PROG begin { printf("%5s %04x", "ba", 2); }
 EXPECT    ba 0002
 
+NAME printf_zero_padding
+PROG begin { printf("|%05d|%+05d|%#06x|%#06X|%-05d|", -42, 42, 42, 42, -42); }
+EXPECT |-0042|+0042|0x002a|0X002A|-42  |
+
 NAME errorf
 PROG begin { errorf("Something bad with args: %d, %s", 10, "arg2"); }
 EXPECT stdin:1:9-62: ERROR: Something bad with args: 10, arg2

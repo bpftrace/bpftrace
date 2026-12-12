@@ -75,6 +75,8 @@ and this project adheres to
   - [#5497](https://github.com/bpftrace/bpftrace/pull/5497)
 - Exempt `fail()` from `max_strlen` restrictions because it's a comptime function.
   - [#5456](https://github.com/bpftrace/bpftrace/pull/5456)
+- Keep signs and hexadecimal prefixes before zero padding in `printf()`.
+  - [#5511](https://github.com/bpftrace/bpftrace/pull/5511)
 - Fix invalid BTF for tuples and records containing `min`/`max`/`avg` values, which made programs using them in maps fail to load.
   - [#5458](https://github.com/bpftrace/bpftrace/pull/5458)
 - Error locations for casts and for expressions with a parenthesized leading operand.
