@@ -72,7 +72,7 @@ if(RUSTC_EXECUTABLE)
     get_filename_component(testprog_name ${testprog_source} NAME_WE)
     add_custom_command(
       OUTPUT ${CMAKE_CURRENT_BINARY_DIR}/${testprog_name}
-      COMMAND ${RUSTC_EXECUTABLE} -C symbol_mangling_version=v0 -o ${CMAKE_CURRENT_BINARY_DIR}/${testprog_name} ${testprog_source}
+      COMMAND ${RUSTC_EXECUTABLE} -g -C symbol_mangling_version=v0 -o ${CMAKE_CURRENT_BINARY_DIR}/${testprog_name} ${testprog_source}
       WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}
       DEPENDS ${testprog_source}
     )

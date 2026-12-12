@@ -67,6 +67,8 @@ and this project adheres to
   - [#5531](https://github.com/bpftrace/bpftrace/pull/5531)
 - Preserve UTF-8 text and stop later integers in JSON output from being printed in hex.
   - [#5504](https://github.com/bpftrace/bpftrace/pull/5504)
+- Fix `args` for uprobes on Rust functions by matching DWARF linkage names.
+  - [#3075](https://github.com/bpftrace/bpftrace/issues/3075)
 - Fix map aggregations functions for `percpulruhash` map types.
   - [#5481](https://github.com/bpftrace/bpftrace/pull/5481)
 - Preserve spaces and parentheses in string keys when printing maps as JSON.

@@ -320,6 +320,21 @@ static std::string get_die_name(Dwarf_Die *die)
   return name ?: "";
 }
 
+static bool die_name_matches(Dwarf_Die *die, const std::string &name)
+{
+  if (dwarf_hasattr_integrate(die, DW_AT_name) && get_die_name(die) == name) {
+    return true;
+  }
+
+  Dwarf_Attribute attr;
+  if (!dwarf_attr_integrate(die, DW_AT_linkage_name, &attr)) {
+    return false;
+  }
+
+  const char *linkage_name = dwarf_formstring(&attr);
+  return linkage_name && name == linkage_name;
+}
+
 static std::string cu_kernel_module_name(Dwarf_Die *cudie);
 
 struct FunctionMatches {
@@ -333,8 +348,7 @@ struct FunctionMatches {
 static int collect_function_matches_cb(Dwarf_Die *func_die, void *arg)
 {
   auto *matches = static_cast<struct FunctionMatches *>(arg);
-  if (!dwarf_hasattr_integrate(func_die, DW_AT_name) ||
-      get_die_name(func_die) != matches->name ||
+  if (!die_name_matches(func_die, matches->name) ||
       (matches->require_code_range &&
        !dwarf_hasattr_integrate(func_die, DW_AT_low_pc) &&
        !dwarf_hasattr_integrate(func_die, DW_AT_ranges))) {

@@ -26,3 +26,21 @@ REQUIRES testprogs/hello_go
 PROG uprobe:./testprogs/hello_go:main.main { print("Go main"); exit(); }
 EXPECT Go main
 AFTER ./testprogs/hello_go
+
+NAME uprobes - Rust function arguments by position
+REQUIRES testprogs/uprobe_test_rust
+PROG uprobe:./testprogs/uprobe_test_rust:rust_add { printf("%d %d\n", arg0, arg1); exit(); }
+EXPECT 40 2
+AFTER ./testprogs/uprobe_test_rust
+
+NAME uretprobes - Rust function return value
+REQUIRES testprogs/uprobe_test_rust
+PROG uretprobe:./testprogs/uprobe_test_rust:rust_add { printf("%d\n", retval); exit(); }
+EXPECT 42
+AFTER ./testprogs/uprobe_test_rust
+
+NAME uprobes - Rust function arguments by name
+REQUIRES testprogs/uprobe_test_rust
+PROG uprobe:./testprogs/uprobe_test_rust:rust_add { printf("%d %d\n", args.a, args.b); exit(); }
+EXPECT 40 2
+AFTER ./testprogs/uprobe_test_rust
