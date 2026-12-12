@@ -11,21 +11,9 @@ fi
 DIR="$( cd "$( dirname "${BASH_SOURCE[0]}" )" >/dev/null && pwd )"
 BPFTRACE_EXECUTABLE=${BPFTRACE_EXECUTABLE:-$DIR/../src/bpftrace};
 EXIT_STATUS=0;
-TOOLDIR=""
+TOOLDIR="$(dirname "$(realpath "${BASH_SOURCE[0]}")")/../tools"
 OLDTOOLS=${TOOLS_TEST_OLDVERSION:-}
 IFS=',' read -ra SKIP_TOOLS <<< "${TOOLS_TEST_DISABLE:-"NONE"}"
-
-function set_tooldir() {
-  local dir
-  dir=$(realpath "${DIR}/../../tools")
-  if [[ -d "$dir" ]]; then
-      TOOLDIR="$dir"
-      return
-  fi
-
-  >&2 echo "Tool dir not found"
-  exit 1
-}
 
 function do_test() {
   local file="$1"
@@ -74,7 +62,11 @@ function do_tests () {
 }
 
 
-set_tooldir
+if [[ ! -d "$TOOLDIR" ]]; then
+  >&2 echo "Tool dir not found: $TOOLDIR"
+  exit 1
+fi
+
 do_tests
 
 exit $EXIT_STATUS
