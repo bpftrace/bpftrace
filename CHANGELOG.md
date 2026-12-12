@@ -71,6 +71,8 @@ and this project adheres to
   - [#5463](https://github.com/bpftrace/bpftrace/pull/5463)
 - Resolve source location probes to the compilation unit built from the file, not a unit that includes it.
   - [#5415](https://github.com/bpftrace/bpftrace/pull/5415)
+- Fix substring searches when the needle has more storage than the haystack on kernels without `bpf_strnstr`.
+  - [#5497](https://github.com/bpftrace/bpftrace/pull/5497)
 - Exempt `fail()` from `max_strlen` restrictions because it's a comptime function.
   - [#5456](https://github.com/bpftrace/bpftrace/pull/5456)
 - Fix invalid BTF for tuples and records containing `min`/`max`/`avg` values, which made programs using them in maps fail to load.
