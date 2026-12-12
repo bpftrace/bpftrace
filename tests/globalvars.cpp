@@ -83,4 +83,15 @@ TEST(GlobalVars, get_named_param_vals)
                          "value is out of range");
 }
 
+TEST(GlobalVars, named_string_param_with_equals)
+{
+  auto global_vars = globalvars::GlobalVars();
+  global_vars.add_named_param("expr", "default", "Expression");
+  for (const std::string value : { "key=value", "=value=", "" }) {
+    auto params = global_vars.get_named_param_vals({ "expr=" + value });
+    ASSERT_TRUE(bool(params));
+    EXPECT_EQ(std::get<std::string>(params->at("expr")), value);
+  }
+}
+
 } // namespace bpftrace::globalvars::test
