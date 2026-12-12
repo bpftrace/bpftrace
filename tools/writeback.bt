@@ -56,19 +56,18 @@ BEGIN
 
 tracepoint:writeback:writeback_start
 {
-  @start[args.sb_dev] = nsecs;
+  @start[tid] = (ts=nsecs, pages=args.nr_pages);
 }
 
 tracepoint:writeback:writeback_written
-/@start[args.sb_dev]/
+/has_key(@start, tid)/
 {
-  $sb_dev = args.sb_dev;
-  $s = @start[$sb_dev];
-  delete(@start, $sb_dev);
-  $lat = (nsecs - $s) / 1000;
+  $start = @start[tid];
+  _ = delete(@start, tid);
+  $lat = (nsecs - $start.ts) / 1000;
 
   time("%H:%M:%S  ");
-  printf("%-8s %-8d %-16s %d.%03d\n", args.name, args.nr_pages & 0xffff,
+  printf("%-8s %-8lld %-16s %d.%03d\n", args.name, $start.pages - args.nr_pages,
          @reason[args.reason & 0xffffffff], $lat / 1000, $lat % 1000);
 }
 

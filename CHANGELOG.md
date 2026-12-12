@@ -138,6 +138,8 @@ and this project adheres to
   - [#5494](https://github.com/bpftrace/bpftrace/pull/5494)
 - Only report a dcache miss in `dcsnoop.bt` when the lookup returns no entry.
   - [#5515](https://github.com/bpftrace/bpftrace/pull/5515)
+- Report the number of pages written in each batch in `writeback.bt`.
+  - [#5521](https://github.com/bpftrace/bpftrace/pull/5521)
 - gethostlatency.bt: gethostbyaddr: Add IPv6 support, fix IP address printing
   - [#5414](https://github.com/bpftrace/bpftrace/pull/5414)
 - Fix destination port reporting on big endian hosts in the TCP tools.
