@@ -289,14 +289,11 @@ Result<std::string> FormatSpec::apply(const Primitive& p) const
   std::stringstream ss;
   if (left_align) {
     ss << std::left;
-  } else {
-    ss << std::right;
+  } else if (lead_zeros) {
+    ss << std::internal << std::setfill('0');
   }
   if (width > 0) {
     ss << std::setw(width);
-  }
-  if (lead_zeros) {
-    ss << std::setfill('0');
   }
   if (precision >= 0 &&
       (specifier == "f" || specifier == "F" || specifier == "e" ||
