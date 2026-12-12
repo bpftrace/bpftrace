@@ -398,20 +398,15 @@ Result<GlobalVarMap> GlobalVars::get_named_param_vals(
   std::vector<std::string> unexpected_params;
 
   for (const auto &param : raw_named_params) {
-    if (param.find("=") != std::string::npos) {
-      auto split = util::split_string(param,
-                                      '=',
-                                      /* remove_empty= */ true);
-
-      named_params[split[0]] = split.size() == 2 ? split[1] : "";
-      if (!added_global_vars_.contains(split[0])) {
-        unexpected_params.push_back(split[0]);
-      }
-    } else {
-      named_params[param] = std::nullopt;
-      if (!added_global_vars_.contains(param)) {
-        unexpected_params.push_back(param);
-      }
+    auto pos = param.find('=');
+    auto name = param.substr(0, pos);
+    std::optional<std::string> value;
+    if (pos != std::string::npos) {
+      value = param.substr(pos + 1);
+    }
+    named_params[name] = std::move(value);
+    if (!added_global_vars_.contains(name)) {
+      unexpected_params.push_back(name);
     }
   }
 
