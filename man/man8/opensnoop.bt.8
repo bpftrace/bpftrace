@@ -40,7 +40,8 @@ ERR
 Error number (see the system's errno.h)
 .TP
 PATH
-Open path
+Open path. For openat and openat2 with an explicit directory descriptor,
+relative paths are shown as supplied by the caller.
 .SH OVERHEAD
 This traces the open tracepoint and prints output for each event. As the
 rate of this is generally expected to be low (< 1000/s), the overhead is also
