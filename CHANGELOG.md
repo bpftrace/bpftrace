@@ -92,6 +92,8 @@ and this project adheres to
   - [#5468](https://github.com/bpftrace/bpftrace/pull/5468)
 - gethostlatency.bt: gethostbyaddr: Add IPv6 support, fix IP address printing
   - [#5414](https://github.com/bpftrace/bpftrace/pull/5414)
+- Preserve paths relative to a directory descriptor in `opensnoop.bt`.
+  - [#5517](https://github.com/bpftrace/bpftrace/pull/5517)
 
 
 ## [0.27.1] 2026-10-24

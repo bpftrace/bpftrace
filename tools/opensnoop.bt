@@ -37,6 +37,8 @@
 // 16-Sep-2025	Rong Tao	Support fullpath of file.
 // 29-Jul-2026	Rong Tao	Use stdlib abs_path() to get the absolute path.
 
+#define AT_FDCWD (-100)
+
 config = {
   missing_probes = warn;
 }
@@ -63,14 +65,18 @@ BEGIN
   printf(" %s\n", "PATH");
 }
 
-tracepoint:syscalls:sys_enter_open,
+tracepoint:syscalls:sys_enter_open
+{
+  @open[tid] = (filename=args.filename, use_cwd=true);
+}
+
 tracepoint:syscalls:sys_enter_openat,
 tracepoint:syscalls:sys_enter_openat2
 {
-  @filename[tid] = args.filename;
+  @open[tid] = (filename=args.filename, use_cwd=(((int32)args.dfd) == AT_FDCWD));
 }
 
-macro sys_exit(ret, $file)
+macro sys_exit(ret, $file, use_cwd)
 {
   $ret = ret;
   $fd = ($ret >= 0) ? $ret : (-1);
@@ -83,9 +89,7 @@ macro sys_exit(ret, $file)
   } else {
     printf(" %3d ", $errno);
   }
-
-  // Skip display cwd if path start with '/'.
-  if ($file[0] != "/"[0]) {
+  if (use_cwd && $file[0] != "/"[0]) {
     printf("%s\n", abs_path($file, max_path_depth));
   } else {
     printf("%s\n", $file);
@@ -95,14 +99,17 @@ macro sys_exit(ret, $file)
 tracepoint:syscalls:sys_exit_open,
 tracepoint:syscalls:sys_exit_openat,
 tracepoint:syscalls:sys_exit_openat2
-/@filename[tid]/
+/has_key(@open, tid)/
 {
-  $file = str(@filename[tid]);
-  sys_exit(args.ret, $file);
-  delete(@filename, tid);
+  $open = @open[tid];
+  if $open.filename {
+    $file = str(uptr($open.filename));
+    sys_exit(args.ret, $file, $open.use_cwd);
+  }
+  $ignore = delete(@open, tid);
 }
 
 END
 {
-  clear(@filename);
+  clear(@open);
 }
