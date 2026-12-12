@@ -90,6 +90,8 @@ and this project adheres to
   - [#5493](https://github.com/bpftrace/bpftrace/pull/5493)
 - Skip empty intervals in the output of `swapin.bt`.
   - [#5468](https://github.com/bpftrace/bpftrace/pull/5468)
+- Report the audit flag in `capable.bt` from the kernel capability options.
+  - [#5512](https://github.com/bpftrace/bpftrace/pull/5512)
 - gethostlatency.bt: gethostbyaddr: Add IPv6 support, fix IP address printing
   - [#5414](https://github.com/bpftrace/bpftrace/pull/5414)
 
