@@ -480,7 +480,6 @@ class Runner(object):
                     print('\tCommand: %s' % bpf_call)
                     print('\tTimeout: %s' % test.timeout)
                     print('\tCurrent output: %s' % output)
-                    return Runner.TIMEOUT
         finally:
             if befores:
                 for before in befores:
@@ -514,6 +513,9 @@ class Runner(object):
                     print('\tOutput: ' + to_utf8(output))
                     print_befores_and_after_output()
                     return cleanup
+
+        if p and timeout and not result:
+            return Runner.TIMEOUT
 
         elapsed = math.ceil((time.time() - start_time) * 1000)
         label = f"{test.suite}.{test.name} ({elapsed} ms)"
