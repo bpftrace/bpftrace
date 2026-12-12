@@ -31,7 +31,11 @@
 #include <linux/sched.h>
 #endif
 
-let @rqtp = lruhash(max_entries=4096);
+#ifndef TIMER_ABSTIME
+#define TIMER_ABSTIME 1
+#endif
+
+let @sleep = lruhash(max_entries=4096);
 
 BEGIN
 {
@@ -40,26 +44,41 @@ BEGIN
          "TIME", "PPID", "PCOMM", "PID", "COMM", "SECONDS");
 }
 
-tracepoint:syscalls:sys_enter_clock_nanosleep,
+tracepoint:syscalls:sys_enter_clock_nanosleep
+{
+  $start = (((uint32)args.flags) & TIMER_ABSTIME) ? ((int64)nsecs) : 0;
+  @sleep[tid] = (request=args.rqtp, start=$start);
+}
+
 tracepoint:syscalls:sys_enter_nanosleep
 {
-  @rqtp[tid] = args.rqtp;
+  @sleep[tid] = (request=args.rqtp, start=0);
 }
 
 tracepoint:syscalls:sys_exit_clock_nanosleep,
 tracepoint:syscalls:sys_exit_nanosleep
-/has_key(@rqtp, tid)/
+/has_key(@sleep, tid)/
 {
   if (args.ret == 0) {
+    $sleep = @sleep[tid];
+    let $sec : uint64;
+    let $nsec : uint64;
+    if $sleep.start {
+      $duration = (uint64)(((int64)nsecs) - $sleep.start);
+      $sec = $duration / 1e9;
+      $nsec = $duration % 1e9;
+    } else {
+      $request = uptr($sleep.request);
+      $sec = (uint64)$request.tv_sec;
+      $nsec = (uint64)$request.tv_nsec;
+    }
     time("%H:%M:%S ");
-    $t = @rqtp[tid];
-    printf("%-6d %-16s %-6d %-16s %d.%03d\n",
-           ppid, pcomm, pid, comm, $t.tv_sec, ((uint64)$t.tv_nsec) / 1e6);
+    printf("%-6d %-16s %-6d %-16s %llu.%03d\n", ppid, pcomm, pid, comm, $sec, $nsec / 1e6);
   }
-  delete(@rqtp, tid);
+  $ignore = delete(@sleep, tid);
 }
 
 END
 {
-  clear(@rqtp);
+  clear(@sleep);
 }
