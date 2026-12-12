@@ -88,6 +88,8 @@ and this project adheres to
 #### Tools
 - Report calls to `kill(0, sig)` in `killsnoop.bt`.
   - [#5493](https://github.com/bpftrace/bpftrace/pull/5493)
+- Distinguish block devices when timing requests in `biolatency.bt`.
+  - [#5520](https://github.com/bpftrace/bpftrace/pull/5520)
 - Skip empty intervals in the output of `swapin.bt`.
   - [#5468](https://github.com/bpftrace/bpftrace/pull/5468)
 - gethostlatency.bt: gethostbyaddr: Add IPv6 support, fix IP address printing
