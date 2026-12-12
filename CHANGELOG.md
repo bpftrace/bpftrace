@@ -86,6 +86,8 @@ and this project adheres to
 #### Security
 #### Docs
 #### Tools
+- Only report a dcache miss in `dcsnoop.bt` when the lookup returns no entry.
+  - [#5515](https://github.com/bpftrace/bpftrace/pull/5515)
 - Report calls to `kill(0, sig)` in `killsnoop.bt`.
   - [#5493](https://github.com/bpftrace/bpftrace/pull/5493)
 - Skip empty intervals in the output of `swapin.bt`.
