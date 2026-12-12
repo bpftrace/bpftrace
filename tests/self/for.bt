@@ -83,6 +83,112 @@ test:external_function_call_range
   }
 }
 
+test:range_with_variables
+{
+  $start = 2;
+  $end = 7;
+  $expected = 2;
+
+  for $i : $start..$end {
+    if ($i != $expected) {
+      return 1;
+    }
+    $expected++;
+  }
+
+  if ($expected != 7) {
+    return 1;
+  }
+}
+
+test:range_with_expressions
+{
+  $a = 1;
+  $b = 2;
+  $expected = 2;
+
+  for $i : (1 + $a)..($b * 4) {
+    if ($i != $expected) {
+      return 1;
+    }
+    $expected++;
+  }
+
+  if ($expected != 8) {
+    return 1;
+  }
+}
+
+test:range_with_map_as_expression
+{
+  @range_with_map_as_expression[5] = 8;
+  $expected = 0;
+
+  for $i : 0..@range_with_map_as_expression[5] {
+    if ($i != $expected) {
+      return 1;
+    }
+    $expected++;
+  }
+
+  if ($expected != 8) {
+    return 1;
+  }
+}
+
+test:range_with_negative_start
+{
+  $expected = -3;
+
+  for $i : (-3)..3 {
+    if ($i != $expected) {
+      return 1;
+    }
+    $expected++;
+  }
+
+  if ($expected != 3) {
+    return 1;
+  }
+}
+
+test:range_with_break_and_continue
+{
+  for $i : 1..10 {
+    if ($i == 3) {
+      continue;
+    }
+    if ($i == 5) {
+      break;
+    }
+    if ($i == 3) {
+      return 1;
+    }
+    if ($i >= 5) {
+      return 1;
+    }
+  }
+}
+
+test:range_with_nested_return
+{
+  for $i : 1..4 {
+    for $j : 1..$i {
+      if ($j > 2) {
+        return 1;
+      }
+      if ($j == 2) {
+        if ($i != 3) {
+          return 1;
+        }
+        return 0;
+      }
+    }
+  }
+
+  return 1;
+}
+
 test:map_create_map_in_body
 {
   @map_create_map_in_body_map[16] = 32;
@@ -121,6 +227,47 @@ test:map_delete
   }
   if (@map_delete[0, 0, 0] != 1 ||
       @map_delete[0, 0, 1] != 1 || @map_delete[1, 0, 0] != 1) {
+    return 1;
+  }
+}
+
+test:map_update_mid_loop
+{
+  @map_update_mid_loop[1] = 10;
+  @map_update_mid_loop[2] = 20;
+
+  for $kv : @map_update_mid_loop {
+    @map_update_mid_loop[$kv.0] = $kv.1 + 1;
+  }
+
+  if (@map_update_mid_loop[1] != 11) {
+    return 1;
+  }
+  if (@map_update_mid_loop[2] != 21) {
+    return 1;
+  }
+}
+
+test:map_insert_mid_loop
+{
+  @map_insert_mid_loop[1] = 1;
+  @map_insert_mid_loop[2] = 2;
+
+  // New keys may or may not be visited by the same loop, so only insert
+  // for the original keys.
+  for $kv : @map_insert_mid_loop {
+    if ($kv.0 < 100) {
+      @map_insert_mid_loop[$kv.0 + 100] = $kv.1;
+    }
+  }
+
+  if (len(@map_insert_mid_loop) != 4) {
+    return 1;
+  }
+  if (@map_insert_mid_loop[101] != 1) {
+    return 1;
+  }
+  if (@map_insert_mid_loop[102] != 2) {
     return 1;
   }
 }
@@ -319,5 +466,105 @@ test:map_min_max_avg_value_elements
       return 1;
     }
   }
+}
+
+test:map_two_key_elements
+{
+  @map_two_key_elements[16, 17] = 32;
+
+  for $kv : @map_two_key_elements {
+    if ($kv.0.0 != 16) {
+      return 1;
+    }
+    if ($kv.0.1 != 17) {
+      return 1;
+    }
+    if ($kv.1 != 32) {
+      return 1;
+    }
+  }
+}
+
+test:variable_context_string
+{
+  @variable_context_string[0] = 0;
+  @variable_context_string[1] = 1;
+  $var = "abc";
+  $expected = "abc";
+
+  for $kv : @variable_context_string {
+    if ($var != $expected) {
+      return 1;
+    }
+    $var = "def";
+    $expected = "def";
+  }
+
+  if ($var != "def") {
+    return 1;
+  }
+}
+
+test:map_two_keys_with_a_per_cpu_aggregation
+{
+  @map_two_keys_with_a_per_cpu_aggregation[16, 17] = count();
+  @map_two_keys_with_a_per_cpu_aggregation[16, 17] = count();
+  @map_two_keys_with_a_per_cpu_aggregation[1, 2] = count();
+
+  for $kv : @map_two_keys_with_a_per_cpu_aggregation {
+    if ($kv.0 == (16, 17)) {
+      if ($kv.1 != 2) {
+        return 1;
+      }
+    } else if ($kv.0 == (1, 2)) {
+      if ($kv.1 != 1) {
+        return 1;
+      }
+    } else {
+      return 1;
+    }
+  }
+}
+
+test:map_with_break_and_continue
+{
+  @map_with_break_and_continue["foo"] = 1;
+  @map_with_break_and_continue["bar"] = 2;
+  $broke = false;
+
+  for $i : @map_with_break_and_continue {
+    if ($i.0 == "bar") {
+      continue;
+    }
+    if ($i.0 == "bar") {
+      return 1;
+    }
+  }
+
+  for $i : @map_with_break_and_continue {
+    if ($broke) {
+      return 1;
+    }
+    $broke = true;
+    break;
+  }
+
+  if (!$broke) {
+    return 1;
+  }
+}
+
+test:map_with_return
+{
+  @map_with_return["foo"] = 1;
+  @map_with_return["bar"] = 2;
+
+  for $i : @map_with_return {
+    if ($i.0 == "bar") {
+      return 0;
+    }
+  }
+
+  return 1;
 }
 
