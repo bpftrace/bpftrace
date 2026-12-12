@@ -30,6 +30,8 @@
 //
 // 08-Sep-2018	Brendan Gregg	Created this.
 
+#define CAP_OPT_NOAUDIT (1 << 1)
+
 BEGIN
 {
   printf("Tracing cap_capable syscalls... Hit Ctrl-C to end.\n");
@@ -81,7 +83,7 @@ BEGIN
 kprobe:cap_capable
 {
   $cap = arg2;
-  $audit = arg3;
+  $audit = (arg3 & CAP_OPT_NOAUDIT) == 0;
   time("%H:%M:%S  ");
   printf("%-6d %-6d %-16s %-4d %-20s %d\n", uid, pid, comm, $cap, @cap[$cap], $audit);
 }
