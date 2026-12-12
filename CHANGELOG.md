@@ -90,6 +90,8 @@ and this project adheres to
   - [#5493](https://github.com/bpftrace/bpftrace/pull/5493)
 - Skip empty intervals in the output of `swapin.bt`.
   - [#5468](https://github.com/bpftrace/bpftrace/pull/5468)
+- Include time spent waiting after preemption in `runqlat.bt`.
+  - [#5519](https://github.com/bpftrace/bpftrace/pull/5519)
 - gethostlatency.bt: gethostbyaddr: Add IPv6 support, fix IP address printing
   - [#5414](https://github.com/bpftrace/bpftrace/pull/5414)
 
