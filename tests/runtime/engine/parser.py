@@ -214,7 +214,7 @@ class TestParser(object):
                 requirement.append(line)
             elif item_name == 'ENV':
                 for e in line.split():
-                    k, v = e.split('=')
+                    k, v = e.split('=', 1)
                     env[k]=v
             elif item_name == 'ARCH':
                 arch = [x.strip() for x in line.split("|")]
@@ -236,7 +236,7 @@ class TestParser(object):
             elif item_name == "NEW_PIDNS":
                 new_pidns = True
             elif item_name == "SKIP_IF_ENV_HAS":
-                parts = line.split("=")
+                parts = line.split("=", 1)
                 skip_if_env_has = (parts[0], parts[1])
             elif item_name == "RETURN_CODE":
                 return_code = int(line.strip(' '))
