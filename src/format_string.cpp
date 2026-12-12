@@ -181,7 +181,7 @@ Result<> as_signed_integer(std::stringstream& ss,
                            const std::string& length_modifier)
 {
   if (length_modifier == "hh") {
-    return as_number<T, char>(ss, p);
+    return as_number<T, signed char>(ss, p);
   } else if (length_modifier == "h") {
     return as_number<T, short>(ss, p);
   } else if (length_modifier == "l") {
