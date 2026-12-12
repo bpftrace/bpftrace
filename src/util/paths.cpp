@@ -60,8 +60,9 @@ static bool has_exec_permission(const std::string &path)
 {
   using std::filesystem::perms;
 
-  auto perms = std::filesystem::status(path).permissions();
-  return (perms & perms::owner_exec) != perms::none;
+  constexpr auto exec = perms::owner_exec | perms::group_exec |
+                        perms::others_exec;
+  return (std::filesystem::status(path).permissions() & exec) != perms::none;
 }
 
 // Check whether 'path' refers to a ELF file. Errors are swallowed silently and
