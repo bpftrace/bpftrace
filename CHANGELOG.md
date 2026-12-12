@@ -81,6 +81,8 @@ and this project adheres to
   - [#5459](https://github.com/bpftrace/bpftrace/pull/5459)
 - Print identical warnings and errors once, not once per attach point, in a probe with several attach points.
   - [#5464](https://github.com/bpftrace/bpftrace/pull/5464)
+- Preserve script permissions when formatting an existing file.
+  - [#5508](https://github.com/bpftrace/bpftrace/pull/5508)
 - Fix ternaries returning pointers, `username`, or `ksym` values, which produced a stack address instead of the selected value.
   - [#5479](https://github.com/bpftrace/bpftrace/pull/5479)
 #### Security

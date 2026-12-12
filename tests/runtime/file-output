@@ -13,3 +13,7 @@ EXPECT_REGEX ^\[50, 60\).*\@+\|$
 NAME system stdout to file
 RUN {{BPFTRACE}} --unsafe -e 'i:ms:10 { system("cat /proc/loadavg"); exit(); }' -o /tmp/bpftrace-file-output-test >/dev/null; cat /tmp/bpftrace-file-output-test; rm /tmp/bpftrace-file-output-test
 EXPECT_REGEX ^([0-9]+\.[0-9]+ )+.*$
+
+NAME format executable script
+RUN script=$(mktemp) && trap 'rm -f "$script"' EXIT && echo 'begin { exit(); }' > "$script" && chmod 751 "$script" && {{BPFTRACE}} --fmt "$script" -o "$script" && stat -c %a "$script"
+EXPECT 751
