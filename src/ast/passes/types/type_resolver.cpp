@@ -19,6 +19,7 @@
 #include "btf/compat.h"
 #include "config.h"
 #include "config_parser.h"
+#include "dwarf_parser.h"
 #include "log.h"
 #include "probe_types.h"
 #include "struct.h"
@@ -396,7 +397,8 @@ private:
   std::optional<SizedType> resolve_parsed_type(ParsedType *type, Node &node);
   bool resolve_external_type(SizedType &type, Node &node);
   void resolve_btf_function(Call &call);
-  bool check_offsetof_type(Offsetof &offof, SizedType c_type);
+  bool check_offsetof_type(Offsetof &offof, SizedType c_type, Probe *probe);
+  void resolve_fields(const SizedType &type, Probe *probe);
 
   SizedType get_var_type(const ScopedVariable &scoped_var,
                          const SizedType &type,
@@ -591,9 +593,30 @@ SizedType get_binop_type(Binop &binop,
   return result_type;
 }
 
-bool TypeRuleCollector::check_offsetof_type(Offsetof &offof, SizedType c_type)
+void TypeRuleCollector::resolve_fields(const SizedType &type, Probe *probe)
+{
+  if (!type.IsCTypeTy() || !bpftrace_.structs.Has(type.GetName())) {
+    return;
+  }
+
+  if (probe) {
+    auto *ap = probe->attach_points[0];
+    if (Dwarf *dwarf = bpftrace_.get_dwarf(*ap)) {
+      dwarf->resolve_fields(type);
+    }
+  }
+
+  if (bpftrace_.has_btf_data()) {
+    bpftrace_.btf_->resolve_fields(type);
+  }
+}
+
+bool TypeRuleCollector::check_offsetof_type(Offsetof &offof,
+                                            SizedType c_type,
+                                            Probe *probe)
 {
   // Check if all sub-fields are present.
+  resolve_fields(c_type, probe);
   for (const auto &field : offof.field) {
     if (!c_type.IsCTypeTy()) {
       offof.addError() << "'" << c_type << "' " << "is not a C type.";
@@ -601,7 +624,8 @@ bool TypeRuleCollector::check_offsetof_type(Offsetof &offof, SizedType c_type)
     } else if (!bpftrace_.structs.Has(c_type.GetName())) {
       offof.addError() << "'" << c_type.GetName() << "' does not exist.";
       return false;
-    } else if (!c_type.HasField(field)) {
+    }
+    if (!c_type.HasField(field)) {
       offof.addError() << "'" << c_type.GetName() << "' "
                        << "has no field named " << "'" << field << "'";
       return false;
@@ -1567,6 +1591,7 @@ void TypeRuleCollector::visit(FieldAccess &acc)
           return CreateNone();
         }
 
+        resolve_fields(expr_type, probe);
         const auto &record = expr_type.GetStruct();
 
         if (!record->HasField(acc.field)) {
@@ -1950,14 +1975,15 @@ void TypeRuleCollector::visit(Offsetof &offof)
   visit(*offof.type_of);
   // This type will change later depending on what integer literal it resolves
   // to in AstTransformer but for now set it to the smallest uint
+  auto *probe = get_probe();
   resolver_.add_type_rule({
       .output = &offof,
       .inputs = { offof.type_of },
-      .resolve = [this,
-                  &offof](const std::vector<SizedType> &inputs) -> SizedType {
+      .resolve = [this, &offof, probe](
+                     const std::vector<SizedType> &inputs) -> SizedType {
         auto local_type = inputs[0];
         resolve_external_type(local_type, offof);
-        if (!check_offsetof_type(offof, local_type)) {
+        if (!check_offsetof_type(offof, local_type, probe)) {
           return CreateNone();
         }
         return CreateUInt8();
