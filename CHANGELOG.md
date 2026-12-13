@@ -61,6 +61,8 @@ and this project adheres to
 #### Deprecated
 #### Removed
 #### Fixed
+- Preserve UTF-8 text and stop later integers in JSON output from being printed in hex.
+  - [#5504](https://github.com/bpftrace/bpftrace/pull/5504)
 - Fix map aggregations functions for `percpulruhash` map types.
   - [#5481](https://github.com/bpftrace/bpftrace/pull/5481)
 - Avoid address space mismatch warnings when comparing values from kernel and user memory.
