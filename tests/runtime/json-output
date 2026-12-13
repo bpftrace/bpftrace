@@ -12,12 +12,16 @@ PROG begin { @scalar_str = "a b \n d e";  }
 EXPECT_JSON runtime/outputs/scalar_str.json
 
 NAME complex
-PROG begin { @complex[comm,2] = 5;  }
+PROG begin { @complex[comm,2] = 5; @complex["a b",3] = 6; }
 EXPECT_JSON runtime/outputs/complex.json
 
 NAME map
-PROG begin { @map["key1"] = 2; @map["key2"] = 3;  }
+PROG begin { @map["a b"] = 2; @map["ab"] = 3; @map["(ab)"] = 4; }
 EXPECT_JSON runtime/outputs/map.json
+
+NAME nested map keys
+PROG begin { @m[(1, "x y"), 3] = 1; @m[(1, "xy"), 3] = 2; }
+EXPECT_JSON runtime/outputs/nested_map_keys.json
 
 NAME multiple maps
 PROG begin { @map1["key1"] = 2; @map2["key2"] = 3;  }

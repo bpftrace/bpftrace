@@ -1,4 +1,5 @@
 {"type": "map", "data": {
   "@complex": {
-    "bpftrace,2": 5}
+    "bpftrace,2": 5,
+    "a b,3": 6}
 }}
