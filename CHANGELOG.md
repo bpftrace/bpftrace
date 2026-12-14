@@ -61,6 +61,8 @@ and this project adheres to
 #### Deprecated
 #### Removed
 #### Fixed
+- Preserve the hard limit on open files when attaching probes and use the available descriptors if it cannot be raised.
+  - [#5529](https://github.com/bpftrace/bpftrace/pull/5529)
 - Preserve UTF-8 text and stop later integers in JSON output from being printed in hex.
   - [#5504](https://github.com/bpftrace/bpftrace/pull/5504)
 - Fix map aggregations functions for `percpulruhash` map types.

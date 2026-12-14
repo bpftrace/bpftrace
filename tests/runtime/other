@@ -1,3 +1,14 @@
+NAME file descriptor soft limit preserves hard limit
+RUN prlimit --nofile=32:256 {{BPFTRACE}} -e 'begin { cat("/proc/self/limits"); }' | awk '/^Max open files/ { print ($4 > 32), $5 }'
+EXPECT 1 256
+REQUIRES prlimit --nofile=32:256 true
+
+NAME file descriptor soft limit uses available hard limit
+RUN LC_ALL=C prlimit --nofile=32:48 setpriv --bounding-set=-sys_resource {{BPFTRACE}} -e 'begin { cat("/proc/self/limits"); }'
+EXPECT_REGEX ^Max open files\s+48\s+48\s+files
+EXPECT_REGEX Could not set RLIMIT_NOFILE .*: Operation not permitted
+REQUIRES prlimit --nofile=32:48 setpriv --bounding-set=-sys_resource true
+
 NAME ternary_none_type
 PROG i:ms:1 { nsecs ? printf("yes\n") : printf("no") ; exit(); }
 EXPECT  yes
