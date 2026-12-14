@@ -58,8 +58,7 @@
 // [256K, 512K)          60 |@@@@@                                               |
 //
 // This output shows the most frequent stack was XFS writeback, with latencies
-// between 8 and 512 microseconds. The other stack included here shows an XFS
-// log sync.
+// concentrated in the lower buckets. The first stack shows an XFS log sync.
 //
 // Copyright (c) 2019 Brendan Gregg.
 // This was originally created for the BPF Performance Tools book
@@ -82,7 +81,7 @@ tracepoint:block:block_rq_issue
 /@reqts[args.dev, args.sector]/
 {
   $key = (args.dev, args.sector);
-  @usecs[@reqstack[$key]] = hist(nsecs - @reqts[$key]);
+  @usecs[@reqstack[$key]] = hist((nsecs - @reqts[$key]) / 1000);
   delete(@reqstack, $key);
   delete(@reqts, $key);
 }
