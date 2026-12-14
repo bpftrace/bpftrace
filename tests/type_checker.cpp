@@ -4238,6 +4238,14 @@ TEST_F(TypeCheckerBTFTest, binop_late_ptr_resolution)
   test(R"(fentry:func_1 { if (@a[1] == args.foo1) { } @a[1] = args.foo1; })");
 }
 
+TEST_F(TypeCheckerBTFTest, late_struct_field_resolution)
+{
+  test(R"(kprobe:f { @ev[0] = ((struct Foo3 *)arg0, nsecs);
+                     $x = @ev[0].0->foo1->c; })");
+  test(R"(kprobe:f { @ev[0] = ((struct Foo3 *)arg0, nsecs);
+                     $x = @ev[0].0->foo2->f.c; })");
+}
+
 TEST_F(TypeCheckerBTFTest, anon_struct_resolution)
 {
   test("fentry:func_anon_struct {\n"
