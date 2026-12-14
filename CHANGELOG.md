@@ -67,6 +67,8 @@ and this project adheres to
   - [#5531](https://github.com/bpftrace/bpftrace/pull/5531)
 - Fix program loading that used weak ksyms on kernels built without `CONFIG_DEBUG_INFO_BTF` when BTF is supplied through `BPFTRACE_BTF`.
   - [#5532](https://github.com/bpftrace/bpftrace/pull/5532)
+- Preserve the hard limit on open files when attaching probes and use the available descriptors if it cannot be raised.
+  - [#5529](https://github.com/bpftrace/bpftrace/pull/5529)
 - Preserve UTF-8 text and stop later integers in JSON output from being printed in hex.
   - [#5504](https://github.com/bpftrace/bpftrace/pull/5504)
 - Fix `args` for uprobes on Rust functions by matching DWARF linkage names.
