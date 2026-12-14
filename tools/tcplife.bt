@@ -75,7 +75,9 @@ kprobe:tcp_set_state
     $delta_ms = (nsecs - @birth[$sk]) / 1e6;
     $lport = $sk.__sk_common.skc_num;
     $dport = $sk.__sk_common.skc_dport;
-    $dport = bswap($dport);
+    if (!is_big_endian()) {
+      $dport = bswap($dport);
+    }
     $tp = (struct tcp_sock*)$sk;
     $pid = @skpid[$sk];
     $comm = @skcomm[$sk];
