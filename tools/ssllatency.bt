@@ -129,7 +129,7 @@ uretprobe:libssl:SSL_do_handshake
 /has_key(@start_ssl, tid)/
 {
   $lat_us = (nsecs - @start_ssl[tid]) / 1000;
-  if (((int8)retval) >= 1) {
+  if (((int32)retval) >= 1) {
     @hist[@func_ssl[tid]] = lhist($lat_us, 0, 1000, 200);
     @stat[@func_ssl[tid]] = stats($lat_us);
   } else {
