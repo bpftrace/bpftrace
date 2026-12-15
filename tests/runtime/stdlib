@@ -79,3 +79,11 @@ ARCH x86_64
 PROG begin { print(arch); exit(); }
 EXPECT x86_64
 TIMEOUT 5
+
+NAME strcontains without kernel BTF
+REQUIRES test -r /sys/kernel/btf/vmlinux && unshare -m true
+SETUP cp /sys/kernel/btf/vmlinux /tmp/bpftrace-strcontains-no-kernel-btf.btf
+CLEANUP rm -f /tmp/bpftrace-strcontains-no-kernel-btf.btf
+RUN unshare -m sh -c 'mount -t tmpfs tmpfs /sys/kernel/btf && BPFTRACE_BTF=/tmp/bpftrace-strcontains-no-kernel-btf.btf {{BPFTRACE}} -e "BEGIN { if (strcontains(comm, \"zzz\")) { printf(\"match\n\"); } else { printf(\"no match\n\"); } exit(); }"'
+EXPECT no match
+TIMEOUT 30

@@ -1,3 +1,5 @@
+#include <unistd.h>
+
 #include <clang/CodeGen/CodeGenAction.h>
 #include <clang/Driver/Driver.h>
 #include <clang/Frontend/CompilerInstance.h>
@@ -98,6 +100,14 @@ static Result<BitcodeModules::Result> build(
   for (const auto &s : arch::Host::c_defs()) {
     args.push_back("-D");
     args.push_back(s.c_str());
+  }
+  // Typed weak ksyms (e.g. bpf_strnlen()/bpf_strnstr() in the strings stdlib)
+  // are resolved by libbpf from the kernel's own BTF. A BTF file supplied via
+  // BPFTRACE_BTF is only available to bpftrace, so tell the stdlib whether the
+  // file libbpf reads is there (same path as btf__load_vmlinux_btf()).
+  if (access("/sys/kernel/btf/vmlinux", R_OK) == 0) {
+    args.push_back("-D");
+    args.push_back("BPFTRACE_HAVE_KERNEL_BTF");
   }
   args.push_back(name.c_str());
 

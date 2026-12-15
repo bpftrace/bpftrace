@@ -63,6 +63,8 @@ and this project adheres to
 #### Fixed
 - Return the boolean result from `write_user()` instead of discarding it.
   - [#5531](https://github.com/bpftrace/bpftrace/pull/5531)
+- Fix program loading that used weak ksyms on kernels built without `CONFIG_DEBUG_INFO_BTF` when BTF is supplied through `BPFTRACE_BTF`.
+  - [#5532](https://github.com/bpftrace/bpftrace/pull/5532)
 - Preserve UTF-8 text and stop later integers in JSON output from being printed in hex.
   - [#5504](https://github.com/bpftrace/bpftrace/pull/5504)
 - Fix map aggregations functions for `percpulruhash` map types.
