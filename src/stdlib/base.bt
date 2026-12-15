@@ -878,7 +878,7 @@ macro override(expr)
 // ```
 macro write_user(dst, src, len)
 {
-  helper::bpf_probe_write_user((void*)dst, (void*)src, (uint32)len) == 0;
+  helper::bpf_probe_write_user((void*)dst, (void*)src, (uint32)len) == 0
 }
 
 // :summary Resolves a kernel path to a string.
