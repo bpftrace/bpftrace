@@ -10,7 +10,9 @@
 #include "signal.h"
 #include "syscall.h"
 
+#ifdef BPFTRACE_HAVE_KERNEL_BTF
 extern int bpf_strnlen(const char *s__ign, size_t count) __ksym __weak;
+#endif
 
 struct strnlen_ctx {
   const char *str;
@@ -34,9 +36,11 @@ static int strnlen_cb(__u32 index, void *data)
 
 long __bpf_strnlen(const char *ptr, size_t max_size)
 {
+#ifdef BPFTRACE_HAVE_KERNEL_BTF
   if (bpf_strnlen) {
     return bpf_strnlen(ptr, max_size);
   }
+#endif
   // To allow the external interface function __bpf_strnlen to be called by
   // other functions in strings.bpf.c and to solve the problem of
   // `The sequence of xxxx jumps is too complex`, bpf_loop() first is used
@@ -54,18 +58,22 @@ long __bpf_strnlen(const char *ptr, size_t max_size)
   return (len == max_size && ptr[len - 1] != '\0') ? len : len - 1;
 }
 
+#ifdef BPFTRACE_HAVE_KERNEL_BTF
 extern int bpf_strnstr(const char *s1__ign,
                        const char *s2__ign,
                        size_t len) __ksym __weak;
+#endif
 
 int __bpf_strnstr(const char *haystack,
                    const char *needle,
                    size_t haystack_size,
                    size_t needle_size)
 {
+#ifdef BPFTRACE_HAVE_KERNEL_BTF
   if (bpf_strnstr) {
     return bpf_strnstr(haystack, needle, haystack_size);
   }
+#endif
   for (size_t i = 0; i < haystack_size; i++) {
     size_t j;
     if (haystack[i] == 0) {
