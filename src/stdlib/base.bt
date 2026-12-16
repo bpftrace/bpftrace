@@ -446,6 +446,8 @@ macro find(@map, key, $var)
 // :summary Name of the current function being traced (kprobes,uprobes,fentry).
 // :variant ksym_t func()
 // :variant usym_t func()
+//
+// If the [show_modules](./language.md#show_modules) config variable is set, the name in kernel probes is prefixed with the kernel module that the function belongs to, e.g. `vmlinux:vfs_read`.
 macro func()
 {
   __builtin_func
@@ -685,6 +687,8 @@ macro jiffies()
 // }
 // // Prints: do_nanosleep
 // ```
+//
+// If the [show_modules](./language.md#show_modules) config variable is set, the name is prefixed with the kernel module that the function belongs to, e.g. `vmlinux:do_nanosleep`.
 
 // :summary Returns the number of map entries or the depth of a stack trace.
 // :function len

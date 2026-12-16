@@ -373,6 +373,13 @@ If your system has a larger page size the amount of allocated memory will be the
 This is only available if the [Blazesym](https://github.com/libbpf/blazesym) library is available at build time. If it is available this defaults to `true`, meaning that when printing ustack and kstack symbols bpftrace will also show (if debug info is available) symbol file and line ('bpftrace' stack mode) and a label if the function was inlined ('bpftrace' and 'perf' stack modes).
 There might be a performance difference when symbolicating, which is the only reason to disable this.
 
+### show_modules
+
+Default: `false`
+
+When set to `true`, the function names printed for [ksym](stdlib.md#ksym) and [func](stdlib.md#func) in kernel probes are prefixed with the kernel module that the function belongs to, e.g. `nf_tables:nft_register_chain_type`, or with `vmlinux` for the kernel image itself.
+This is also how [kaddr](stdlib.md#kaddr) expects a module symbol to be qualified.
+
 ### stack_mode
 
 Default: `bpftrace`

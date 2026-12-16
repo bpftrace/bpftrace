@@ -166,6 +166,7 @@ private:
     add_bool("print_maps_on_exit", cfg->print_maps_on_exit);
     add_bool("use_blazesym", cfg->use_blazesym);
     add_bool("show_debug_info", cfg->show_debug_info);
+    add_bool("show_modules", cfg->show_modules);
 
     add_int("log_size", cfg->log_size);
     add_int("max_bpf_progs", cfg->max_bpf_progs);

@@ -61,6 +61,11 @@ PROG k:vfs_read { printf("func: '%s'\n", func); exit(); }
 EXPECT func: 'vfs_read'
 AFTER ./testprogs/syscall read
 
+NAME func_kprobe_show_modules
+PROG config = { show_modules=1 } k:vfs_read { printf("func: '%s'\n", func); exit(); }
+EXPECT func: 'vmlinux:vfs_read'
+AFTER ./testprogs/syscall read
+
 NAME func_kretprobe
 PROG kr:vfs_read { printf("func: '%s'\n", func); exit(); }
 EXPECT func: 'vfs_read'

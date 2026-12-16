@@ -49,6 +49,8 @@ and this project adheres to
   - [#2899](https://github.com/bpftrace/bpftrace/issues/2899)
 - Add experimental `-l 'kprobe:[MODULE:]FUNC@'` to list the source lines of an out-of-line kernel function.
   - [#5454](https://github.com/bpftrace/bpftrace/pull/5454)
+- Add the `show_modules` config variable to prefix the names printed for `ksym` and `func` with their kernel module, e.g. `nf_tables:nft_register_chain_type`.
+  - [#5486](https://github.com/bpftrace/bpftrace/pull/5486)
 #### Changed
 - `void *` converts to and from any pointer, without a cast, when calling an
   imported C function or kfunc.
