@@ -118,6 +118,8 @@ private:
   static bool is_builtin(std::string_view name);
   bool can_start_expression() const;
   bool looks_like_c_definition() const;
+  size_t count_stars() const;
+  size_t block_comment_end_len() const;
 
   // Lexer helpers: scan (take pos, return new pos, no advance pos_)
   size_t scan_layout(size_t pos) const;

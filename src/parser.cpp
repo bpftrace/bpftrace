@@ -2715,10 +2715,29 @@ void Parser::consume_line_comment()
   ctx_.add_comment(make_loc(begin_line, begin_col, line_, col_));
 }
 
+size_t Parser::count_stars() const
+{
+  size_t i = 0;
+  while (peek(i) == '*') {
+    i++;
+  }
+  return i;
+}
+
+size_t Parser::block_comment_end_len() const
+{
+  size_t stars = count_stars();
+  return stars > 0 && peek(stars) == '/' ? stars + 1 : 0;
+}
+
 void Parser::consume_block_comment()
 {
   // Skip the opening "/*"
   advance(2);
+  size_t stars = count_stars();
+  if (stars > 0 && peek(stars) != '/') {
+    advance(stars);
+  }
   // Skip an optional space after "/*" (e.g. "/* comment" -> "comment")
   if (!at_end() && peek() == ' ') {
     advance();
@@ -2728,11 +2747,19 @@ void Parser::consume_block_comment()
     // Record the content of each line within the block comment
     int begin_line = line_;
     int begin_col = col_;
+    size_t block_end_len = 0;
     while (!at_end()) {
       char next = peek();
-      if (next == '\n' || (next == '*' && peek(1) == '/'))
+      if (next == '\n')
         break;
-      advance();
+
+      block_end_len = block_comment_end_len();
+      if (block_end_len > 0) {
+        break;
+      }
+
+      stars = count_stars();
+      advance(stars > 0 ? stars : 1);
     }
 
     // Store this line's comment text if it was non-empty
@@ -2740,9 +2767,9 @@ void Parser::consume_block_comment()
       ctx_.add_comment(make_loc(begin_line, begin_col, line_, col_));
     }
 
-    // Check for closing "*/"
-    if (!at_end() && peek() == '*' && peek(1) == '/') {
-      advance(2);
+    // Check for closing "*/" or "*****/"
+    if (block_end_len > 0) {
+      advance(block_end_len);
       break;
     }
 
@@ -2761,26 +2788,26 @@ void Parser::consume_block_comment()
       advance();
     }
 
-    // Re-check for closing "*/" after whitespace (e.g. "  */")
-    if (peek() == '*' && peek(1) == '/') {
-      continue;
+    // Re-check for closing "*/" after whitespace (e.g. "  */" or " ****/")
+    block_end_len = block_comment_end_len();
+    if (block_end_len > 0) {
+      advance(block_end_len);
+      break;
     }
 
     // Strip leading stars and one optional space that are common in
     // block comment formatting (e.g. " * comment text")
-    bool stripped_stars = false;
-    while (!at_end() && peek() == '*') {
-      stripped_stars = true;
-      advance();
-    }
-    if (stripped_stars && !at_end() && peek() == ' ') {
+    stars = count_stars();
+    advance(stars);
+    if (stars > 0 && peek() == ' ') {
       advance();
     }
 
-    // If this line is blank or ends immediately with "*/", record an
+    // If this line is blank or ends immediately with "*/" or "****/", record an
     // empty comment to preserve blank lines within the block comment
     char next = peek();
-    if (next == '\n' || (next == '*' && peek(1) == '/')) {
+    block_end_len = block_comment_end_len();
+    if (next == '\n' || block_end_len > 0) {
       ctx_.add_comment(make_loc(line_, col_, line_, col_));
     }
   }
