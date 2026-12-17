@@ -41,4 +41,4 @@ done
 cd "$(git rev-parse --show-toplevel)"
 
 # Run shellcheck on all bpftrace shell scripts (excluding the libbpf submodule).
-run find .github scripts tests -path './libbpf' -prune -o -name '*.sh' -exec shellcheck {} \;
+run find .github scripts tests -path './libbpf' -prune -o -name '*.sh' -exec shellcheck {} +

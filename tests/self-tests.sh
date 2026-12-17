@@ -21,7 +21,7 @@ self-tests.sh [-h|--help] [--filter=<PATTERN>]
     -h, --help           show this information.
     --filter=[PATTERN]   only run the tests matching this pattern.
 "
-    exit ${1-0}
+    exit "${1-0}"
 }
 
 if ! TEMP_ARGS=$(getopt --options h \
@@ -48,7 +48,7 @@ while true; do
     --)
         shift
         if [[ $# -ne 0 ]]; then
-            echo >&2 "Arguments '${@}' following '--' are not supported"
+            echo >&2 "Arguments '$*' following '--' are not supported"
             exit 1
         fi
         break
