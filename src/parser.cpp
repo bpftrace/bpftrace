@@ -2788,10 +2788,27 @@ void Parser::consume_line_comment()
   ctx_.add_comment(make_loc(begin_line, begin_col, line_, col_));
 }
 
+// count the number of consecutive stars to check for the end of a block comment
+// with something like "*******/", which will be treated the same as "*/".
+size_t Parser::count_stars() const
+{
+  size_t i = 0;
+  while (peek(i) == '*') {
+    i++;
+  }
+  return i;
+}
+
 void Parser::consume_block_comment()
 {
   // Skip the opening "/*"
   advance(2);
+  // skip any leading stars unless they end the block
+  // (e.g., "/******* comment " or "/* ******* comment" --> "comment")
+  size_t stars = count_stars();
+  if (stars > 0 && peek(stars) != '/') {
+    advance(stars);
+  }
   // Skip an optional space after "/*" (e.g. "/* comment" -> "comment")
   if (!at_end() && peek() == ' ') {
     advance();
@@ -2801,11 +2818,24 @@ void Parser::consume_block_comment()
     // Record the content of each line within the block comment
     int begin_line = line_;
     int begin_col = col_;
+    size_t block_end_len = 0;
     while (!at_end()) {
       char next = peek();
-      if (next == '\n' || (next == '*' && peek(1) == '/'))
+      if (next == '\n')
         break;
-      advance();
+
+      // the check for the block comment end has to take into account many stars
+      // leading into the ending /
+      stars = count_stars();
+      if (stars > 0 && peek(stars) == '/') {
+        block_end_len = stars + 1;
+        break;
+      }
+
+      // since we already scanned for a bunch of stars, move along to avoid
+      // having to go through them again.
+      // e.g., " a **** b" moves from **** to the space before b.
+      advance(stars > 0 ? stars : 1);
     }
 
     // Store this line's comment text if it was non-empty
@@ -2813,9 +2843,9 @@ void Parser::consume_block_comment()
       ctx_.add_comment(make_loc(begin_line, begin_col, line_, col_));
     }
 
-    // Check for closing "*/"
-    if (!at_end() && peek() == '*' && peek(1) == '/') {
-      advance(2);
+    // Check for closing "*/" or "*****/"
+    if (block_end_len > 0) {
+      advance(block_end_len);
       break;
     }
 
@@ -2834,26 +2864,27 @@ void Parser::consume_block_comment()
       advance();
     }
 
-    // Re-check for closing "*/" after whitespace (e.g. "  */")
-    if (peek() == '*' && peek(1) == '/') {
-      continue;
+    // Re-check for closing "*/" after whitespace (e.g. "  */" or " ****/")
+    stars = count_stars();
+    if (stars > 0 && peek(stars) == '/') {
+      // take a shortcut and end parsing the block comment here since we already
+      // hit the end.
+      advance(stars + 1);
+      break;
     }
 
     // Strip leading stars and one optional space that are common in
     // block comment formatting (e.g. " * comment text")
-    bool stripped_stars = false;
-    while (!at_end() && peek() == '*') {
-      stripped_stars = true;
-      advance();
-    }
-    if (stripped_stars && !at_end() && peek() == ' ') {
+    advance(stars);
+    if (stars > 0 && peek() == ' ') {
       advance();
     }
 
-    // If this line is blank or ends immediately with "*/", record an
+    // If this line is blank or ends immediately with "*/" or "****/", record an
     // empty comment to preserve blank lines within the block comment
     char next = peek();
-    if (next == '\n' || (next == '*' && peek(1) == '/')) {
+    stars = count_stars();
+    if (next == '\n' || (stars > 0 && peek(stars) == '/')) {
       ctx_.add_comment(make_loc(line_, col_, line_, col_));
     }
   }
