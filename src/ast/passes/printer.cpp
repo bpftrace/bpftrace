@@ -362,7 +362,8 @@ Buffer Formatter::format_list(std::vector<U>& exprs,
                               const std::string& sep,
                               MetadataIndex& metadata,
                               size_t max_width,
-                              bool bare)
+                              bool bare,
+                              bool bare_comparisons)
 {
   // We need to carefully extract the metadata for all the arguments, and
   // position them correctly. Depending on the width, we will do either
@@ -373,7 +374,7 @@ Buffer Formatter::format_list(std::vector<U>& exprs,
     auto arg = format(exprs[i],
                       metadata,
                       (i < exprs.size() - 1) ? max_width - 1 : max_width,
-                      bare || is_comparison(exprs[i]));
+                      bare || (bare_comparisons && is_comparison(exprs[i])));
     if (i < exprs.size() - 1) {
       arg = arg.text(sep);
     }
@@ -623,10 +624,6 @@ Buffer Formatter::visit(Binop& binop)
 {
   auto ops = opstr(binop);
 
-  // Special case: allow chaining of comparisons. We don't strictly
-  // require the use of nested brackets as long as the comparison
-  // is ambiguious, but we will add brackets if either side involves
-  // other comparison operators.
   std::vector<Expression> chained_entries;
   bool is_logical = binop.op == Operator::LAND || binop.op == Operator::LOR;
   std::function<void(Expression & expr)> expand;
@@ -641,7 +638,15 @@ Buffer Formatter::visit(Binop& binop)
   };
   expand(binop.left);
   expand(binop.right);
-  return format_list(chained_entries, " " + ops + " ", metadata, max_width);
+  bool bare_comparisons = is_logical || binop.op == Operator::BAND ||
+                          binop.op == Operator::BOR ||
+                          binop.op == Operator::BXOR;
+  return format_list(chained_entries,
+                     " " + ops + " ",
+                     metadata,
+                     max_width,
+                     false,
+                     bare_comparisons);
 }
 
 Buffer Formatter::visit(Unop& unop)
