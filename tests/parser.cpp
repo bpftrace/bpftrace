@@ -412,6 +412,155 @@ begin
   EXPECT_EQ(ss.str(), output);
 }
 
+void test_comment_helper(const std::string &input, const std::string &output)
+{
+  BPFtrace bpftrace;
+  ast::ASTContext ast("stdin", input);
+  auto ok = ast::PassManager()
+                .put(ast)
+                .put(bpftrace)
+                .put(get_mock_function_info())
+                .add(CreateParsePass())
+                .add(ast::CreateParseAttachpointsPass())
+                .run();
+  ASSERT_TRUE(bool(ok));
+
+  std::ostringstream out;
+  ast.diagnostics().emit(out);
+  ASSERT_TRUE(ast.diagnostics().ok()) << out.str();
+
+  std::stringstream ss;
+  ast::Printer printer(ast, ss);
+  printer.visit(ast.root);
+  EXPECT_EQ(ss.str(), output);
+}
+
+TEST(Parser, block_comments_preserved)
+{
+  const std::string input = R"(#!/usr/bin/env bpftrace
+/************************************
+ * Block comment with multiple stars.
+ ************************************/
+begin
+{
+  /**
+   * inside block comment with lines and stars.
+   * another comment *****/
+  print(1);
+}
+)";
+
+  const std::string output = R"(#!/usr/bin/env bpftrace
+// Block comment with multiple stars.
+begin
+{
+  // inside block comment with lines and stars.
+  // another comment
+  print(1);
+}
+)";
+
+  test_comment_helper(input, output);
+}
+
+TEST(Parser, block_comments_leading_stars)
+{
+  test_comment_helper(
+      R"(/********* comment text
+**** another comment line
+****/
+begin
+{
+  print(1);
+}
+)",
+      R"(// comment text
+// another comment line
+begin
+{
+  print(1);
+}
+)");
+
+  test_comment_helper(
+      R"(/*
+* aaa
+*text
+***text
+*** bbb
+****/
+begin
+{
+  print(1);
+}
+)",
+      R"(// aaa
+// text
+// text
+// bbb
+begin
+{
+  print(1);
+}
+)");
+
+  test_comment_helper(
+      R"(/*
+* Comment here
+* last line not skipped */
+begin
+{
+  print(1);
+}
+)",
+      R"(// Comment here
+// last line not skipped
+begin
+{
+  print(1);
+}
+)");
+
+  test_comment_helper(
+      R"(/*
+* The line below should not be removed
+* */
+begin
+{
+  print(1);
+}
+)",
+      R"(// The line below should not be removed
+//
+begin
+{
+  print(1);
+}
+)");
+}
+
+TEST(Parser, block_comments_stars_in_text)
+{
+  // A space after the /* or * indicates comment text, even if those were stars
+  // as long as they don't end the block comment.
+  const std::string input = R"(/* *** a *** b ***
+* **** c
+**/
+begin
+{
+  print(1);
+}
+)";
+  const std::string output = R"(// *** a *** b ***
+// **** c
+begin
+{
+  print(1);
+}
+)";
+  test_comment_helper(input, output);
+}
+
 TEST(Parser, map_assign)
 {
   test("kprobe:sys_open { @x = 1; }",
