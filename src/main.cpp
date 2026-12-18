@@ -11,6 +11,7 @@
 #include <optional>
 #include <sys/resource.h>
 #include <sys/utsname.h>
+#include <system_error>
 #include <unistd.h>
 
 #include "aot/aot.h"
@@ -982,7 +983,35 @@ int main(int argc, char* argv[])
       }
       ast::Printer printer(ast, out, ast::FormatMode::Full);
       printer.visit(ast.root);
-      std::filesystem::rename(file->path(), args.output_file);
+      out.close();
+      if (!out) {
+        LOG(ERROR) << "failed to write '" << file->path() << "'";
+        return 1;
+      }
+      std::error_code ec;
+      const auto status = std::filesystem::symlink_status(args.output_file, ec);
+      if (ec && ec != std::errc::no_such_file_or_directory) {
+        LOG(ERROR) << "failed to inspect '" << args.output_file
+                   << "': " << ec.message();
+        return 1;
+      }
+      if (std::filesystem::is_regular_file(status)) {
+        using std::filesystem::perms;
+        auto mode = status.permissions() &
+                    (perms::owner_all | perms::group_all | perms::others_all);
+        std::filesystem::permissions(file->path(), mode, ec);
+        if (ec) {
+          LOG(ERROR) << "failed to preserve permissions for '"
+                     << args.output_file << "': " << ec.message();
+          return 1;
+        }
+      }
+      std::filesystem::rename(file->path(), args.output_file, ec);
+      if (ec) {
+        LOG(ERROR) << "failed to replace '" << args.output_file
+                   << "': " << ec.message();
+        return 1;
+      }
     } else {
       ast::Printer printer(ast, std::cout, ast::FormatMode::Full);
       printer.visit(ast.root);
