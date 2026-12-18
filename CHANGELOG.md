@@ -97,6 +97,8 @@ and this project adheres to
   - [#5479](https://github.com/bpftrace/bpftrace/pull/5479)
 - Fix field access errors on struct pointers read from map values, tuples, etc.
   - [#5528](https://github.com/bpftrace/bpftrace/pull/5528)
+- Keep assignments from comparisons valid when formatting.
+  - [#5507](https://github.com/bpftrace/bpftrace/pull/5507)
 #### Security
 #### Docs
 #### Tools
