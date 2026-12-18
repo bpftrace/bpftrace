@@ -102,6 +102,8 @@ and this project adheres to
 #### Tools
 - Count successful OpenSSL reads and writes correctly in `ssllatency.bt`.
   - [#5500](https://github.com/bpftrace/bpftrace/pull/5500)
+- Report the audit flag in `capable.bt` from the kernel capability options.
+  - [#5512](https://github.com/bpftrace/bpftrace/pull/5512)
 - Report calls to `kill(0, sig)` in `killsnoop.bt`.
   - [#5493](https://github.com/bpftrace/bpftrace/pull/5493)
 - Report the latency histograms in `biostacks.bt` in microseconds.
