@@ -106,6 +106,8 @@ and this project adheres to
   - [#5493](https://github.com/bpftrace/bpftrace/pull/5493)
 - Report the latency histograms in `biostacks.bt` in microseconds.
   - [#5499](https://github.com/bpftrace/bpftrace/pull/5499)
+- Distinguish block devices when timing requests in `biolatency.bt`.
+  - [#5520](https://github.com/bpftrace/bpftrace/pull/5520)
 - Skip empty intervals in the output of `swapin.bt`.
   - [#5468](https://github.com/bpftrace/bpftrace/pull/5468)
 - Trace fstatat calls in `statsnoop.bt`.
