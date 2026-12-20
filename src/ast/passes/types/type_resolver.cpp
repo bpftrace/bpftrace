@@ -91,6 +91,7 @@ AddrSpace find_addrspace(ProbeType pt)
     case ProbeType::tracepoint:
     case ProbeType::iter:
     case ProbeType::rawtracepoint:
+    case ProbeType::lsm:
       return AddrSpace::kernel;
     case ProbeType::uprobe:
     case ProbeType::uretprobe:
@@ -915,7 +916,8 @@ void TypeRuleCollector::visit(Builtin &builtin)
     }
 
     if (type == ProbeType::fentry || type == ProbeType::fexit ||
-        type == ProbeType::uprobe || type == ProbeType::rawtracepoint) {
+        type == ProbeType::uprobe || type == ProbeType::rawtracepoint ||
+        type == ProbeType::lsm) {
       builtin_type = CreateCStruct(*type_name,
                                    bpftrace_.structs.Lookup(*type_name));
       if (builtin_type.GetFieldCount() == 0)

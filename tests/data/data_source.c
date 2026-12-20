@@ -224,3 +224,48 @@ int main(void)
   tcp_shutdown(&sk, 0);
   return 0;
 }
+
+// LSM hooks. These are defined after main so they don't shift the line numbers
+// used by the DWARF tests; they don't need to be called to end up in the BTF.
+int bpf_lsm_file_open(struct file *file)
+{
+  return 0;
+}
+
+int bpf_lsm_file_permission(struct file *file, int mask)
+{
+  return 0;
+}
+
+// Void hook
+void bpf_lsm_file_free_security(struct file *file)
+{
+}
+
+// Bool hook
+int bpf_lsm_inode_xattr_skipcap(const char *name)
+{
+  return 0;
+}
+
+// Disabled hook
+int bpf_lsm_vm_enough_memory(long pages)
+{
+  return 0;
+}
+
+// Not a hook
+void *bpf_lsm_func_proto(int func_id)
+{
+  return 0;
+}
+
+// LSM hook list
+union security_list_options {
+  void *file_open;
+  void *file_permission;
+  void *file_free_security;
+  void *inode_xattr_skipcap;
+  void *vm_enough_memory;
+};
+union security_list_options security_list_options;

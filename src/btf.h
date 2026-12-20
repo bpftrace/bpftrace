@@ -47,6 +47,16 @@ namespace bpftrace {
 static const std::vector<std::string_view> RT_BTF_PREFIXES = { "__probestub_",
                                                                "__traceiter_" };
 
+// Every LSM hook has a corresponding BTF function, named with this prefix,
+// that LSM programs attach to (e.g. "bpf_lsm_file_open" for "file_open").
+constexpr std::string_view LSM_BTF_PREFIX = "bpf_lsm_";
+
+enum class LsmHookReturn {
+  errno_value, // 0 or a negative errno
+  boolean,     // 0 or 1
+  none,        // void hook
+};
+
 class BPFtrace;
 
 // Prefix used to generate names for anonymous struct/unions. The
@@ -106,18 +116,22 @@ public:
       const symbols::KernelInfo& kernel_func_info) const;
   std::unordered_set<std::string> get_all_iters() const;
   std::unique_ptr<std::istream> get_all_raw_tracepoints();
+  std::set<std::string> get_all_lsm_hooks() const;
+  LsmHookReturn get_lsm_hook_return(const std::string& hook) const;
   FuncParamLists get_params(const std::set<std::string>& funcs) const;
   FuncParamLists get_kprobes_params(const std::set<std::string>& funcs) const;
   FuncParamLists get_kretprobes_params(
       const std::set<std::string>& funcs) const;
   FuncParamLists get_rawtracepoint_params(
       const std::set<std::string>& rawtracepoints) const;
+  FuncParamLists get_lsm_params(const std::set<std::string>& hooks) const;
 
   Result<std::shared_ptr<Struct>> resolve_args(std::string_view func,
                                                bool ret,
                                                bool skip_first_arg);
   Result<std::shared_ptr<Struct>> resolve_raw_tracepoint_args(
       std::string_view func);
+  Result<std::shared_ptr<Struct>> resolve_lsm_args(std::string_view hook);
   void resolve_fields(const SizedType& type);
 
   int get_btf_id(std::string_view func,

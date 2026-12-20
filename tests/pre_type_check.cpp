@@ -242,22 +242,22 @@ TEST(CallPreCheck, probe_availability)
        "__builtin_uaddr can not be used with \"kprobe\" probes");
   test("kprobe:f { $k = path(1) }",
        "The path function can only be used with "
-       "'fentry', 'fexit', 'iter' probes");
+       "'fentry', 'fexit', 'iter', 'lsm' probes");
   test("kretprobe:f { $k = path(1) }",
        "The path function can only be used with "
-       "'fentry', 'fexit', 'iter' probes");
+       "'fentry', 'fexit', 'iter', 'lsm' probes");
   test("tracepoint:category:event { $k = path(1) }",
        "The path function can only be used with "
-       "'fentry', 'fexit', 'iter' probes");
+       "'fentry', 'fexit', 'iter', 'lsm' probes");
   test("uprobe:/bin/sh:f { $k = path(1) }",
        "The path function can only be used with "
-       "'fentry', 'fexit', 'iter' probes");
+       "'fentry', 'fexit', 'iter', 'lsm' probes");
   test("begin { $k = path(1) }",
        "The path function can only be used with "
-       "'fentry', 'fexit', 'iter' probes");
+       "'fentry', 'fexit', 'iter', 'lsm' probes");
   test("end { $k = path(1) }",
        "The path function can only be used with "
-       "'fentry', 'fexit', 'iter' probes");
+       "'fentry', 'fexit', 'iter', 'lsm' probes");
 }
 
 TEST(BuiltinPreCheck, ctx)
@@ -285,7 +285,8 @@ TEST(BuiltinPreCheck, ctx)
 TEST(BuiltinPreCheck, args)
 {
   std::vector<std::string> valid = {
-    "fentry:k", "fexit:k", "rawtracepoint:k", "uprobe:sh:k", "tracepoint:mod:k",
+    "fentry:k",    "fexit:k",          "rawtracepoint:k",
+    "uprobe:sh:k", "tracepoint:mod:k", "lsm:k",
   };
 
   for (const auto &probe : valid) {
@@ -293,7 +294,7 @@ TEST(BuiltinPreCheck, args)
   }
 
   test("iter:task { $x = args.foo; }", R"(
-stdin:1:18-22: ERROR: The args builtin can only be used with tracepoint, rawtracepoint, fentry/fexit, and uprobe probes (iter used here)
+stdin:1:18-22: ERROR: The args builtin can only be used with tracepoint, rawtracepoint, fentry/fexit, lsm, and uprobe probes (iter used here)
 iter:task { $x = args.foo; }
                  ~~~~
 )");
@@ -317,7 +318,7 @@ iter:task { $x = args.foo; }
   for (const auto &probe : invalid) {
     test(probe + " { $x = args.foo; }",
          "ERROR: The args builtin can only be used with "
-         "tracepoint, rawtracepoint, fentry/fexit, and uprobe probes");
+         "tracepoint, rawtracepoint, fentry/fexit, lsm, and uprobe probes");
   }
 }
 
@@ -344,6 +345,7 @@ iter:task { __builtin_retval }
                                        "test:k",
                                        "kprobe:k",
                                        "rawtracepoint:k",
+                                       "lsm:k",
                                        "uprobe:sh:k",
                                        "usdt:sh:k",
                                        "tracepoint:mod:k",
@@ -437,6 +439,7 @@ fexit:k { __builtin_func }
                                        "end",
                                        "test:k",
                                        "rawtracepoint:k",
+                                       "lsm:k",
                                        "tracepoint:mod:k",
                                        "profile:s:10",
                                        "interval:s:10",

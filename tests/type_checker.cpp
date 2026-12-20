@@ -3750,6 +3750,104 @@ rawtracepoint:event_rt { args.bad_arg }
 )" });
 }
 
+TEST_F(TypeCheckerBTFTest, lsm)
+{
+  test("lsm:file_open { $x = args.file; }");
+  test("lsm:file_permission { $x = args.mask; }");
+  test("lsm:file_* { $x = args.file; }");
+
+  test("lsm:file_open { args.bad_arg }", Error{ R"(
+ERROR: Can't find function parameter bad_arg
+lsm:file_open { args.bad_arg }
+                ~~~~~~~~~~~~
+)" });
+}
+
+TEST_F(TypeCheckerBTFTest, lsm_return)
+{
+  test("lsm:file_open { return; }");
+  test("lsm:file_open { return 0; }");
+
+  test("lsm:file_open { return -1; }", Error{ R"(
+ERROR: Returning a non-zero value from an lsm probe can change the outcome of the security check
+lsm:file_open { return -1; }
+                ~~~~~~~~~~
+HINT: To do this you need the --unsafe flag
+)" });
+  test("lsm:file_open { $x = 0; return $x; }", Error{ R"(
+ERROR: Returning a non-zero value from an lsm probe can change the outcome of the security check
+lsm:file_open { $x = 0; return $x; }
+                        ~~~~~~~~~~
+HINT: To do this you need the --unsafe flag
+)" });
+
+  test("lsm:file_open { return -1; }", UnsafeMode::Enable);
+  test("lsm:file_open { return -4095; }", UnsafeMode::Enable);
+  test("lsm:file_open { $x = -1; return $x; }", UnsafeMode::Enable);
+
+  test(
+      "lsm:file_open { return 1; }",
+      UnsafeMode::Enable,
+      Error{
+          R"(ERROR: lsm hook 'file_open' can only return 0 or a negative errno (min: -4095))" });
+  test(
+      "lsm:file_open { return -4096; }",
+      UnsafeMode::Enable,
+      Error{
+          R"(ERROR: lsm hook 'file_open' can only return 0 or a negative errno (min: -4095))" });
+
+  // Void hook
+  test("lsm:file_free_security { return; }");
+  test("lsm:file_free_security { return 0; }", UnsafeMode::Enable, Error{ R"(
+ERROR: lsm hook 'file_free_security' returns void so it can't return a value
+lsm:file_free_security { return 0; }
+                         ~~~~~~~~~
+)" });
+  test("lsm:file_* { return -1; }", UnsafeMode::Enable, Error{ R"(
+ERROR: lsm hook 'file_free_security' returns void so it can't return a value
+lsm:file_* { return -1; }
+             ~~~~~~~~~~
+)" });
+
+  // Bool hook
+  test("lsm:inode_xattr_skipcap { return; }");
+  test("lsm:inode_xattr_skipcap { return 0; }");
+  test("lsm:inode_xattr_skipcap { return 1; }", UnsafeMode::Enable);
+  test("lsm:inode_xattr_skipcap { $x = 1; return $x; }", UnsafeMode::Enable);
+  test("lsm:inode_xattr_skipcap { return 1; }", Error{ R"(
+ERROR: Returning a non-zero value from an lsm probe can change the outcome of the security check
+lsm:inode_xattr_skipcap { return 1; }
+                          ~~~~~~~~~
+HINT: To do this you need the --unsafe flag
+)" });
+  test("lsm:inode_xattr_skipcap { return -1; }", UnsafeMode::Enable, Error{ R"(
+ERROR: lsm hook 'inode_xattr_skipcap' can only return 0 or 1
+lsm:inode_xattr_skipcap { return -1; }
+                          ~~~~~~~~~~
+)" });
+  test("lsm:inode_xattr_skipcap { return 2; }",
+       UnsafeMode::Enable,
+       Error{
+           R"(ERROR: lsm hook 'inode_xattr_skipcap' can only return 0 or 1)" });
+
+  test(
+      "lsm:file_open, lsm:file_free_security { return 0; }",
+      Error{
+          R"(ERROR: lsm hook 'file_free_security' returns void so it can't return a value)" });
+
+  // Errno and bool hooks in the same probe
+  test("lsm:file_open, lsm:inode_xattr_skipcap { return 0; }");
+  test(
+      "lsm:file_open, lsm:inode_xattr_skipcap { return 1; }",
+      UnsafeMode::Enable,
+      Error{
+          R"(ERROR: lsm hook 'file_open' can only return 0 or a negative errno (min: -4095))" });
+  test("lsm:file_open, lsm:inode_xattr_skipcap { return -1; }",
+       UnsafeMode::Enable,
+       Error{
+           R"(ERROR: lsm hook 'inode_xattr_skipcap' can only return 0 or 1)" });
+}
+
 // Sanity check for kfunc/kretfunc aliases
 TEST_F(TypeCheckerBTFTest, kfunc)
 {
