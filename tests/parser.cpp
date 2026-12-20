@@ -2962,7 +2962,7 @@ TEST(Parser, config_error)
 {
   test_parse_failure("i:s:1 { exit(); } config = { BPFTRACE_STACK_MODE=perf }",
                      R"(
-stdin:1:19-25: ERROR: syntax: config must appear before probes and functions
+stdin:1:19-25: ERROR: syntax: config must appear before probes and macros
 i:s:1 { exit(); } config = { BPFTRACE_STACK_MODE=perf }
                   ~~~~~~
 )");
@@ -2988,7 +2988,7 @@ config = { @start = nsecs; } i:s:1 { exit(); }
   test_parse_failure("begin { @start = nsecs; } config = { "
                      "BPFTRACE_STACK_MODE=perf } i:s:1 { exit(); }",
                      R"(
-stdin:1:27-33: ERROR: syntax: config must appear before probes and functions
+stdin:1:27-33: ERROR: syntax: config must appear before probes and macros
 begin { @start = nsecs; } config = { BPFTRACE_STACK_MODE=perf } i:s:1 { exit(); }
                           ~~~~~~
 )");
@@ -3024,7 +3024,7 @@ BPFTRACE_STACK_MODE=perf; i:s:1 { exit(); }
 
   test_parse_failure("config = { blah = 5 }\n#include <stdio.h>\nbegin {}",
                      R"(
-stdin:2-3: ERROR: syntax: C definitions must appear before probes and functions
+stdin:2-3: ERROR: syntax: C definitions must appear before probes and macros
 #include <stdio.h>
 begin {}
 )");
@@ -3068,141 +3068,14 @@ TEST(Parser, keywords_as_identifiers)
 
 TEST(Parser, prog_body_items)
 {
-  // This includes probes, subprogs, macros, and map declarations.
+  // This includes probes, macros, and map declarations.
   // Note: macros are not printed in the AST.
-  test("i:s:1 {} macro add_one() {} fn f1(): void {} let @a = hash(5); i:s:1 "
-       "{} fn f2(): void {} macro add_two() {}",
+  test("i:s:1 {} macro add_one() {} let @a = hash(5); i:s:1 {} macro "
+       "add_two() {}",
        Program()
            .WithMapDecls({ MapDeclStatement("@a", "hash", 5) })
-           .WithFunctions(
-               { Subprog("f1",
-                         Typeof(ParsedType(ast::ParsedType::Kind::Identifier,
-                                           "void")),
-                         {},
-                         {}),
-                 Subprog("f2",
-                         Typeof(ParsedType(ast::ParsedType::Kind::Identifier,
-                                           "void")),
-                         {},
-                         {}) })
            .WithProbes({ Probe({ "interval:s:1" }, {}),
                          Probe({ "interval:s:1" }, {}) }));
-}
-
-TEST(Parser, subprog_void_no_args)
-{
-  test("fn f(): void {}",
-       Program().WithFunction(Subprog(
-           "f",
-           Typeof(ParsedType(ast::ParsedType::Kind::Identifier, "void")),
-           {},
-           {})));
-}
-
-TEST(Parser, subprog_ident_return_type)
-{
-  test("fn f(): nonexistent {}",
-       Program().WithFunction(Subprog(
-           "f",
-           Typeof(ParsedType(ast::ParsedType::Kind::Identifier, "nonexistent")),
-           {},
-           {})));
-}
-
-TEST(Parser, subprog_one_arg)
-{
-  test("fn f($a : uint8): void {}",
-       Program().WithFunction(Subprog(
-           "f",
-           Typeof(ParsedType(ast::ParsedType::Kind::Identifier, "void")),
-           { SubprogArg(Variable("$a"),
-                        Typeof(ParsedType(ast::ParsedType::Kind::Identifier,
-                                          "uint8"))) },
-           {})));
-}
-
-TEST(Parser, subprog_two_args)
-{
-  test("fn f($a : uint8, $b : uint8): void {}",
-       Program().WithFunction(Subprog(
-           "f",
-           Typeof(ParsedType(ast::ParsedType::Kind::Identifier, "void")),
-           { SubprogArg(Variable("$a"),
-                        Typeof(ParsedType(ast::ParsedType::Kind::Identifier,
-                                          "uint8"))),
-             SubprogArg(Variable("$b"),
-                        Typeof(ParsedType(ast::ParsedType::Kind::Identifier,
-                                          "uint8"))) },
-           {})));
-}
-
-TEST(Parser, subprog_string_arg)
-{
-  test("fn f($a : string): void {}",
-       Program().WithFunction(Subprog(
-           "f",
-           Typeof(ParsedType(ast::ParsedType::Kind::Identifier, "void")),
-           { SubprogArg(Variable("$a"),
-                        Typeof(ParsedType(ast::ParsedType::Kind::Identifier,
-                                          "string"))) },
-           {})));
-}
-
-TEST(Parser, subprog_struct_arg)
-{
-  test("fn f($a: struct x): void {}",
-       Program().WithFunction(Subprog(
-           "f",
-           Typeof(ParsedType(ast::ParsedType::Kind::Identifier, "void")),
-           { SubprogArg(Variable("$a"),
-                        Typeof(
-                            ParsedType(ast::ParsedType::Kind::Struct, "x"))) },
-           {})));
-}
-
-TEST(Parser, subprog_union_arg)
-{
-  test(
-      "fn f($a : union x): void {}",
-      Program().WithFunction(Subprog(
-          "f",
-          Typeof(ParsedType(ast::ParsedType::Kind::Identifier, "void")),
-          { SubprogArg(Variable("$a"),
-                       Typeof(ParsedType(ast::ParsedType::Kind::Union, "x"))) },
-          {})));
-}
-
-TEST(Parser, subprog_enum_arg)
-{
-  test("fn f($a : enum x): void {}",
-       Program().WithFunction(Subprog(
-           "f",
-           Typeof(ParsedType(ast::ParsedType::Kind::Identifier, "void")),
-           { SubprogArg(Variable("$a"),
-                        Typeof(ParsedType(ast::ParsedType::Kind::Enum, "x"))) },
-           {})));
-}
-
-TEST(Parser, subprog_ident_arg_type)
-{
-  test("fn f($x : nonexistent): void {}",
-       Program().WithFunction(Subprog(
-           "f",
-           Typeof(ParsedType(ast::ParsedType::Kind::Identifier, "void")),
-           { SubprogArg(Variable("$x"),
-                        Typeof(ParsedType(ast::ParsedType::Kind::Identifier,
-                                          "nonexistent"))) },
-           {})));
-}
-
-TEST(Parser, subprog_return)
-{
-  test("fn f(): void { return 1 + 1; }",
-       Program().WithFunction(Subprog(
-           "f",
-           Typeof(ParsedType(ast::ParsedType::Kind::Identifier, "void")),
-           {},
-           { Return(Binop(Operator::PLUS, Integer(1), Integer(1))) })));
 }
 
 TEST(Parser, jump_statements_require_separator)
@@ -3257,41 +3130,6 @@ stdin:1:14-19: ERROR: syntax: expected ';'
 begin { $x++ print(2); }
              ~~~~~
 )");
-}
-
-TEST(Parser, subprog_string)
-{
-  test("fn f(): string {}",
-       Program().WithFunction(Subprog(
-           "f",
-           Typeof(ParsedType(ast::ParsedType::Kind::Identifier, "string")),
-           {},
-           {})));
-}
-
-TEST(Parser, subprog_struct)
-{
-  test("fn f(): struct x {}",
-       Program().WithFunction(
-           Subprog("f",
-                   Typeof(ParsedType(ast::ParsedType::Kind::Struct, "x")),
-                   {},
-                   {})));
-}
-
-TEST(Parser, subprog_union)
-{
-  test(
-      "fn f(): union x {}",
-      Program().WithFunction(Subprog(
-          "f", Typeof(ParsedType(ast::ParsedType::Kind::Union, "x")), {}, {})));
-}
-
-TEST(Parser, subprog_enum)
-{
-  test("fn f(): enum x {}",
-       Program().WithFunction(Subprog(
-           "f", Typeof(ParsedType(ast::ParsedType::Kind::Enum, "x")), {}, {})));
 }
 
 TEST(Parser, for_loop)

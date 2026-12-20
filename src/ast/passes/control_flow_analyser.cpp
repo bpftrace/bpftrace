@@ -22,11 +22,6 @@ template <util::TypeName name, JumpType... Ts>
 class JumpDisallowed : public Visitor<JumpDisallowed<name, Ts...>> {
 public:
   using Visitor<JumpDisallowed>::visit;
-  void visit([[maybe_unused]] Subprog &subprog)
-  {
-    JumpDisallowed<"function", JumpType::BREAK, JumpType::CONTINUE>().visit(
-        subprog.block);
-  }
   void visit([[maybe_unused]] For &f)
   {
     JumpDisallowed<"for-loop", JumpType::RETURN>().visit(f.block);
@@ -165,12 +160,6 @@ public:
     }
     return visit(block.expr);
   }
-  bool visit([[maybe_unused]] Subprog &subprog)
-  {
-    // In case we ever allow nested subprograms, these are explicitly
-    // scope-limited, so neither jump affects overall control flow.
-    return false;
-  }
   bool visit(Unroll &unroll)
   {
     return visit(unroll.expr) || visit(unroll.block);
@@ -213,7 +202,6 @@ public:
   explicit ControlFlowInjector(ASTContext &ast) : ast_(ast) {};
 
   using Visitor<ControlFlowInjector>::visit;
-  void visit(Subprog &subprog);
   void visit(Probe &probe);
   void visit(Macro &macro);
   void visit(For &f);
@@ -288,21 +276,6 @@ void ExitReturn::visit(Expression &expr)
       inject_jump<JumpType::RETURN>(ast_, expr);
     }
   }
-}
-
-void ControlFlowInjector::visit(Subprog &subprog)
-{
-  bool has_return = ControlFlowAnalyser<JumpType::RETURN>(ast_).visit(
-      subprog.block);
-  if (!has_return) {
-    // Always inject a return regardless of the subprog's return type. For
-    // non-void subprogs, a future pass will catch the implicit void return and
-    // report a type mismatch error.
-    inject_jump<JumpType::RETURN>(ast_, *subprog.block);
-  }
-
-  // Recurse to check loops, etc.
-  visit(subprog.block);
 }
 
 void ControlFlowInjector::visit(Probe &probe)

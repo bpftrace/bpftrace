@@ -683,7 +683,7 @@ Value *IRBuilderBPF::CreateVariableAllocationInit(const SizedType &value_type,
                                                   unsigned align)
 {
   // Hoist variable declaration and initialization to entry point of
-  // probe/subprogram. While we technically do not need this as variables
+  // probe. While we technically do not need this as variables
   // are properly scoped, it eases debugging and is consistent with previous
   // stack-only variable implementation.
   Value *alloc;

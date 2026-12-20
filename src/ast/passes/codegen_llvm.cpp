@@ -10,7 +10,6 @@
 
 #include <llvm/ADT/FunctionExtras.h>
 #include <llvm/ADT/StringRef.h>
-#include <llvm/CodeGen/UnreachableBlockElim.h>
 #include <llvm/IR/Constants.h>
 #include <llvm/IR/DebugInfo.h>
 #include <llvm/IR/GlobalVariable.h>
@@ -236,7 +235,6 @@ public:
   ScopedExpr visit(For &f);
   ScopedExpr visit(Jump &jump);
   ScopedExpr visit(Probe &probe);
-  ScopedExpr visit(Subprog &subprog);
   ScopedExpr visit(Program &program);
   ScopedExpr visit(BlockExpr &block);
 
@@ -336,7 +334,7 @@ private:
 
   // Create return instruction
   //
-  // If null, return value will depend on current attach point (void in subprog)
+  // If null, return value will depend on current attach point
   void createRet(Value *value = nullptr);
   int getReturnValueForProbe(ProbeType probe_type);
 
@@ -435,7 +433,6 @@ private:
   std::string probefull_;
   uint64_t probe_count_ = 0;
   int next_probe_index_ = 1;
-  bool inside_subprog_ = false;
   bool in_session_return_branch_ = false;
 
   std::vector<Node *> scope_stack_;
@@ -1832,8 +1829,7 @@ ScopedExpr CodegenLLVM::visit(Call &call)
                                             call.func + "_" + reg_name));
   } else if (call.func == "printf") {
     // We overload printf call for iterator probe's seq_printf helper.
-    if (!inside_subprog_ &&
-        probetype(current_attach_point_->provider) == ProbeType::iter) {
+    if (probetype(current_attach_point_->provider) == ProbeType::iter) {
       auto nargs = call.vargs.size() - 1;
 
       int ptr_size = sizeof(unsigned long);
@@ -3567,58 +3563,6 @@ void CodegenLLVM::add_probe(AttachPoint &ap,
   current_attach_point_ = nullptr;
 }
 
-ScopedExpr CodegenLLVM::visit(Subprog &subprog)
-{
-  scope_stack_.push_back(&subprog);
-  std::vector<llvm::Type *> arg_types;
-  // First argument is for passing ctx pointer for output, rest are proper
-  // arguments to the function
-  arg_types.push_back(b_.getPtrTy());
-  std::ranges::transform(subprog.args,
-                         std::back_inserter(arg_types),
-                         [this](SubprogArg *arg) {
-                           return b_.GetType(type_map_.type(arg->typeof));
-                         });
-  FunctionType *func_type = FunctionType::get(
-      b_.GetType(type_map_.type(subprog.return_type)), arg_types, false);
-
-  auto *func = llvm::Function::Create(
-      func_type, llvm::Function::InternalLinkage, subprog.name, module_.get());
-  BasicBlock *entry = BasicBlock::Create(module_->getContext(), "entry", func);
-  b_.SetInsertPoint(entry);
-
-  variables_.clear();
-  ctx_ = func->arg_begin();
-  inside_subprog_ = true;
-
-  int arg_index = 0;
-  for (SubprogArg *arg : subprog.args) {
-    auto *alloca = b_.CreateAllocaBPF(b_.GetType(type_map_.type(arg->typeof)),
-                                      arg->var->ident);
-    b_.CreateStore(func->getArg(arg_index + 1), alloca);
-    variables_[scope_stack_.back()][arg->var->ident] = VariableLLVM{
-      .value = alloca, .type = alloca->getAllocatedType()
-    };
-    ++arg_index;
-  }
-
-  visit(subprog.block);
-
-  FunctionPassManager fpm;
-  FunctionAnalysisManager fam;
-#if LLVM_VERSION_MAJOR >= 24
-  llvm::PassBuilder pb(module_->getContext());
-#else
-  llvm::PassBuilder pb;
-#endif
-  pb.registerFunctionAnalyses(fam);
-  fpm.addPass(UnreachableBlockElimPass());
-  fpm.run(*func, fam);
-  scope_stack_.pop_back();
-
-  return ScopedExpr();
-}
-
 void CodegenLLVM::createRet(Value *value)
 {
   if (bpftrace_.need_recursion_check_) {
@@ -3629,13 +3573,9 @@ void CodegenLLVM::createRet(Value *value)
   if (value) {
     b_.CreateRet(value);
   } else {
-    if (inside_subprog_) {
-      b_.CreateRetVoid();
-    } else {
-      int ret_val = getReturnValueForProbe(
-          probetype(current_attach_point_->provider));
-      b_.CreateRet(b_.getInt64(ret_val));
-    }
+    int ret_val = getReturnValueForProbe(
+        probetype(current_attach_point_->provider));
+    b_.CreateRet(b_.getInt64(ret_val));
   }
 }
 
@@ -3696,8 +3636,6 @@ ScopedExpr CodegenLLVM::visit(Probe &probe)
 
 ScopedExpr CodegenLLVM::visit(Program &program)
 {
-  for (Subprog *subprog : program.functions)
-    visit(subprog);
   for (Probe *probe : program.probes)
     visit(probe);
   return ScopedExpr();

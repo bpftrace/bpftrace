@@ -16,7 +16,6 @@
 #include <cstdint>
 #include <functional>
 #include <optional>
-#include <variant>
 
 namespace bpftrace::ast {
 
@@ -315,7 +314,6 @@ public:
   void visit(Jump &jump);
   void visit(MapAccess &acc);
   void visit(Probe &probe);
-  void visit(Subprog &subprog);
 
 private:
   std::optional<SizedType> cast_expression(Expression &expr,
@@ -326,7 +324,6 @@ private:
   BPFtrace &bpftrace_;
   TypeMetadata &type_metadata_;
   const TypeMap &type_map_;
-  std::variant<std::monostate, Probe *, Subprog *> top_level_node_;
 };
 
 CastCreator::CastCreator(ASTContext &ast,
@@ -562,32 +559,11 @@ void CastCreator::visit(Jump &jump)
 {
   if (jump.ident == JumpType::RETURN) {
     visit(jump.return_value);
-    if (std::holds_alternative<Probe *>(top_level_node_)) {
-      if (jump.return_value.has_value()) {
-        const auto &ty = type_map_.type(*jump.return_value);
-        if (ty.IsIntegerTy() && ty.GetSize() != 8) {
-          // Probes always return 64 bit ints
-          cast_expression(*jump.return_value, ty, CreateInt64());
-        }
-      }
-    } else if (auto **subprog_ptr = std::get_if<Subprog *>(&top_level_node_)) {
-      auto *subprog = *subprog_ptr;
-      const auto &return_type = type_map_.type(subprog->return_type);
-      if (!jump.return_value.has_value()) {
-        if (!return_type.IsVoidTy()) {
-          jump.addError() << "Function " << subprog->name << " is of type "
-                          << return_type << ", cannot return " << CreateVoid();
-          return;
-        }
-        return;
-      }
-      if (!cast_expression(*jump.return_value,
-                           type_map_.type(*jump.return_value),
-                           return_type)) {
-        jump.addError() << "Function " << subprog->name << " is of type "
-                        << return_type << ", cannot return "
-                        << type_map_.type(*jump.return_value);
-        return;
+    if (jump.return_value.has_value()) {
+      const auto &ty = type_map_.type(*jump.return_value);
+      if (ty.IsIntegerTy() && ty.GetSize() != 8) {
+        // Probes always return 64 bit ints
+        cast_expression(*jump.return_value, ty, CreateInt64());
       }
     }
   }
@@ -613,21 +589,8 @@ void CastCreator::visit(MapAccess &acc)
 
 void CastCreator::visit(Probe &probe)
 {
-  top_level_node_ = &probe;
   visit(probe.attach_points);
   visit(probe.block);
-}
-
-void CastCreator::visit(Subprog &subprog)
-{
-  top_level_node_ = &subprog;
-
-  for (SubprogArg *arg : subprog.args) {
-    visit(arg->var);
-  }
-
-  visit(subprog.block);
-  visit(subprog.return_type);
 }
 
 } // namespace

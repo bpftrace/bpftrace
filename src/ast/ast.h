@@ -273,14 +273,12 @@ class CStatement;
 class Macro;
 class MapDeclStatement;
 class Probe;
-class Subprog;
 class RootImport;
 
 class RootStatement : public VariantNode<Config,
                                          RootImport,
                                          CStatement,
                                          Probe,
-                                         Subprog,
                                          Macro,
                                          MapDeclStatement> {
 public:
@@ -1864,83 +1862,9 @@ private:
 };
 using ProbeList = std::vector<Probe *>;
 
-class SubprogArg : public Node {
-public:
-  explicit SubprogArg(ASTContext &ctx,
-                      Location &&loc,
-                      Variable *var,
-                      Typeof *typeof)
-      : Node(ctx, std::move(loc)), var(var), typeof(typeof) {};
-  explicit SubprogArg(ASTContext &ctx,
-                      const Location &loc,
-                      const SubprogArg &other)
-      : Node(ctx, loc + other.loc),
-        var(clone(ctx, loc, other.var)),
-        typeof(clone(ctx, loc, other.typeof)) {};
-
-  bool operator==(const SubprogArg &other) const
-  {
-    return *var == *other.var && ptr_deref_equal(typeof, other.typeof);
-  }
-  std::strong_ordering operator<=>(const SubprogArg &other) const
-  {
-    if (auto cmp = *var <=> *other.var; cmp != 0)
-      return cmp;
-    return ptr_deref_compare(typeof, other.typeof);
-  }
-
-  Variable *var = nullptr;
-  Typeof *typeof = nullptr;
-};
-using SubprogArgList = std::vector<SubprogArg *>;
-
-class Subprog : public Node {
-public:
-  explicit Subprog(ASTContext &ctx,
-                   Location &&loc,
-                   std::string name,
-                   Typeof *return_type,
-                   SubprogArgList &&args,
-                   BlockExpr *block)
-      : Node(ctx, std::move(loc)),
-        name(std::move(name)),
-        return_type(return_type),
-        args(std::move(args)),
-        block(block) {};
-  explicit Subprog(ASTContext &ctx, const Location &loc, const Subprog &other)
-      : Node(ctx, loc + other.loc),
-        name(other.name),
-        return_type(clone(ctx, loc, other.return_type)),
-        args(clone(ctx, loc, other.args)),
-        block(clone(ctx, loc, other.block)) {};
-
-  bool operator==(const Subprog &other) const
-  {
-    return name == other.name &&
-           ptr_deref_equal(return_type, other.return_type) &&
-           args == other.args && *block == *other.block;
-  }
-  std::strong_ordering operator<=>(const Subprog &other) const
-  {
-    if (auto cmp = name <=> other.name; cmp != 0)
-      return cmp;
-    if (auto cmp = ptr_deref_compare(return_type, other.return_type); cmp != 0)
-      return cmp;
-    if (auto cmp = args <=> other.args; cmp != 0)
-      return cmp;
-    return *block <=> *other.block;
-  }
-
-  const std::string name;
-  Typeof *return_type;
-  SubprogArgList args;
-  BlockExpr *block = nullptr;
-};
-using SubprogList = std::vector<Subprog *>;
-
 // N.B. These two import nodes are effectively the same
 // except there are restrictions on the StatementImport
-// which can exist in probe bodies, macros, and sub-progs.
+// which can exist in probe bodies and macros.
 // Having a separate AST node reduces needing stateful logic
 // in the pass visitors if they were the same.
 class RootImport : public Node {
@@ -2079,8 +2003,6 @@ public:
         map_decls.push_back(map_decl);
       } else if (auto *macro = stmt.as<Macro>()) {
         macros.push_back(macro);
-      } else if (auto *function = stmt.as<Subprog>()) {
-        functions.push_back(function);
       } else if (auto *probe = stmt.as<Probe>()) {
         probes.push_back(probe);
       }
@@ -2093,7 +2015,6 @@ public:
         imports(clone(ctx, loc, other.imports)),
         map_decls(clone(ctx, loc, other.map_decls)),
         macros(clone(ctx, loc, other.macros)),
-        functions(clone(ctx, loc, other.functions)),
         probes(clone(ctx, loc, other.probes)),
         header(other.header) {};
 
@@ -2101,8 +2022,7 @@ public:
   {
     return c_statements == other.c_statements && *config == *other.config &&
            imports == other.imports && map_decls == other.map_decls &&
-           macros == other.macros && functions == other.functions &&
-           probes == other.probes;
+           macros == other.macros && probes == other.probes;
   }
   std::strong_ordering operator<=>(const Program &other) const
   {
@@ -2116,8 +2036,6 @@ public:
       return cmp;
     if (auto cmp = macros <=> other.macros; cmp != 0)
       return cmp;
-    if (auto cmp = functions <=> other.functions; cmp != 0)
-      return cmp;
     return probes <=> other.probes;
   }
 
@@ -2126,7 +2044,6 @@ public:
   RootImportList imports;
   MapDeclList map_decls;
   MacroList macros;
-  SubprogList functions;
   ProbeList probes;
   std::optional<std::string> header;
 

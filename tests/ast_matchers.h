@@ -501,20 +501,6 @@ public:
     });
   }
 
-  ProgramMatcher& WithFunction(
-      const Matcher<const ast::Subprog&>& function_matcher)
-  {
-    return WithFunctions({ function_matcher });
-  }
-
-  ProgramMatcher& WithFunctions(
-      const std::vector<Matcher<const ast::Subprog&>>& function_matchers)
-  {
-    return Where([function_matchers](const ast::Program& prog) {
-      return CheckList(prog, prog.functions, function_matchers, "functions");
-    });
-  }
-
   ProgramMatcher& WithHeader(const std::string& header)
   {
     return Where([header](const ast::Program& prog) {
@@ -1338,79 +1324,6 @@ inline MacroMatcher Macro(
     const Matcher<const ast::BlockExpr&>& block)
 {
   return MacroMatcher().WithName(name).WithArgs(args).WithBlock(block);
-}
-
-class SubprogArgMatcher
-    : public NodeMatcher<SubprogArgMatcher, ast::SubprogArg> {
-public:
-  SubprogArgMatcher& WithVariable(
-      const Matcher<const ast::Variable&>& var_matcher)
-  {
-    return Where([var_matcher](const ast::SubprogArg& node) {
-      return MatchWith(node, var_matcher, *node.var);
-    });
-  }
-
-  SubprogArgMatcher& WithTypeOf(
-      const Matcher<const ast::Typeof&>& typeof_matcher)
-  {
-    return Where([typeof_matcher](const ast::SubprogArg& node) {
-      return MatchWith(node, typeof_matcher, *node.typeof);
-    });
-  }
-};
-
-inline SubprogArgMatcher SubprogArg(
-    const Matcher<const ast::Variable&>& var,
-    const Matcher<const ast::Typeof&>& typeof_matcher)
-{
-  return SubprogArgMatcher().WithVariable(var).WithTypeOf(typeof_matcher);
-}
-
-class SubprogMatcher : public NodeMatcher<SubprogMatcher, ast::Subprog> {
-public:
-  SubprogMatcher& WithName(const std::string& name)
-  {
-    return Where(CheckField(&ast::Subprog::name, name, "name"));
-  }
-
-  SubprogMatcher& WithReturnType(
-      const Matcher<const ast::Typeof&>& return_type_matcher)
-  {
-    return Where([return_type_matcher](const ast::Subprog& node) {
-      return MatchWith(node, return_type_matcher, *node.return_type);
-    });
-  }
-
-  SubprogMatcher& WithArgs(
-      const std::vector<Matcher<const ast::SubprogArg&>>& arg_matchers)
-  {
-    return Where([arg_matchers](const ast::Subprog& node) {
-      return CheckList(node, node.args, arg_matchers, "arguments");
-    });
-  }
-
-  SubprogMatcher& WithStatements(
-      const std::vector<Matcher<const ast::Statement&>>& statements)
-  {
-    return Where([statements](const ast::Subprog& node) {
-      Matcher<const ast::BlockExpr&> matcher = Block(statements, None());
-      return MatchWith(node, matcher, *node.block);
-    });
-  }
-};
-
-inline SubprogMatcher Subprog(
-    const std::string& name,
-    const Matcher<const ast::Typeof&>& return_type,
-    const std::vector<Matcher<const ast::SubprogArg&>>& args,
-    const std::vector<Matcher<const ast::Statement&>>& statements)
-{
-  return SubprogMatcher()
-      .WithName(name)
-      .WithReturnType(return_type)
-      .WithArgs(args)
-      .WithStatements(statements);
 }
 
 class VarDeclStatementMatcher

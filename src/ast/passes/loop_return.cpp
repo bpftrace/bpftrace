@@ -15,7 +15,6 @@ public:
   template <typename T>
   void inject(T &node);
 
-  void visit(Subprog &subprog);
   void visit(Probe &probe);
   void visit(For &for_loop);
   void visit(While &while_loop);
@@ -207,11 +206,6 @@ void LoopReturn::inject(T &node)
     node.block->stmts.insert(node.block->stmts.begin(),
                              Statement(ret_set_var_decl));
   }
-}
-
-void LoopReturn::visit(Subprog &subprog)
-{
-  inject(subprog);
 }
 
 void LoopReturn::visit(Probe &probe)

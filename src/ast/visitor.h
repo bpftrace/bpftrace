@@ -69,12 +69,6 @@ public:
   {
     return visitImpl(var_addr.var);
   }
-  R visit(SubprogArg &subprog_arg)
-  {
-    visitImpl(subprog_arg.var);
-    visitImpl(subprog_arg.typeof);
-    return default_value();
-  }
   R visit([[maybe_unused]] AttachPoint &ap)
   {
     return default_value();
@@ -255,12 +249,6 @@ public:
     // handled by the macro_expansion pass.
     return default_value();
   }
-  R visit(Subprog &subprog)
-  {
-    visitImpl(subprog.args);
-    visitImpl(subprog.return_type);
-    return visitImpl(subprog.block);
-  }
   R visit([[maybe_unused]] RootImport &imp)
   {
     return default_value();
@@ -276,7 +264,6 @@ public:
     visitImpl(program.config);
     visitImpl(program.imports);
     visitImpl(program.macros);
-    visitImpl(program.functions);
     visitImpl(program.map_decls);
     visitImpl(program.probes);
     return default_value();

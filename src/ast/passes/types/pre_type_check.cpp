@@ -26,8 +26,8 @@ namespace bpftrace::ast {
 
 namespace {
 
-using VarOrigin = std::
-    variant<VarDeclStatement *, AssignVarStatement *, SubprogArg *, Variable *>;
+using VarOrigin =
+    std::variant<VarDeclStatement *, AssignVarStatement *, Variable *>;
 
 struct VarInfo {
   VarOrigin origin;
@@ -45,8 +45,6 @@ void add_origin_context(Diagnostic &d, const VarOrigin &origin)
           d.addContext(arg->loc) << "This is the initial declaration.";
         } else if constexpr (std::is_same_v<T, AssignVarStatement *>) {
           d.addContext(arg->loc) << "This is the initial assignment.";
-        } else if constexpr (std::is_same_v<T, SubprogArg *>) {
-          d.addContext(arg->loc) << "This is the function parameter.";
         } else if constexpr (std::is_same_v<T, Variable *>) {
           d.addContext(arg->loc) << "This is the loop variable.";
         }
@@ -64,8 +62,6 @@ public:
   void visit(Offsetof &offof);
   void visit(Probe &probe);
   void visit(Sizeof &szof);
-  void visit(Subprog &subprog);
-  void visit(SubprogArg &arg);
   void visit(Typeof &typeof_);
   void visit(Typeinfo &typeinfo);
   void visit(VarDeclStatement &decl);
@@ -173,29 +169,6 @@ void VariablePreCheck::visit(Sizeof &szof)
   meta_depth_++;
   Visitor<VariablePreCheck>::visit(szof);
   meta_depth_--;
-}
-
-void VariablePreCheck::visit(Subprog &subprog)
-{
-  scope_stack_.push_back(&subprog);
-
-  // Function parameters are always assigned
-  for (auto *arg : subprog.args) {
-    variables_[&subprog][arg->var->ident] = VarInfo{ .origin = arg,
-                                                     .was_assigned = true };
-  }
-  visit(subprog.args);
-  visit(subprog.block);
-  visit(subprog.return_type);
-
-  check_variable_decls();
-  scope_stack_.pop_back();
-}
-
-void VariablePreCheck::visit(SubprogArg &arg)
-{
-  // Only visit typeof, not the variable being defined as a parameter
-  visit(arg.typeof);
 }
 
 void VariablePreCheck::visit(Typeof &typeof_)
@@ -393,35 +366,18 @@ public:
   using Visitor<BuiltinPreCheck>::visit;
 
   void visit(Builtin &builtin);
-  void visit(Call &call);
   void visit(For &f);
   void visit(Probe &probe);
-  void visit(Subprog &subprog);
 
 private:
-  Probe *require_probe(Node &node, const std::string &ident);
-
   BPFtrace &bpftrace_;
-  Node *top_level_node_ = nullptr;
+  Probe *probe_ = nullptr;
 };
-
-Probe *BuiltinPreCheck::require_probe(Node &node, const std::string &ident)
-{
-  auto *probe = dynamic_cast<Probe *>(top_level_node_);
-  if (probe == nullptr) {
-    node.addError() << "Builtin " << ident << " not supported outside probe";
-  }
-  return probe;
-}
 
 void BuiltinPreCheck::visit(Builtin &builtin)
 {
   if (builtin.ident == "ctx") {
-    auto *probe = require_probe(builtin, builtin.ident);
-    if (probe == nullptr)
-      return;
-
-    ProbeType pt = probe->get_probetype();
+    ProbeType pt = probe_->get_probetype();
     bpf_prog_type bt = progtype(pt);
     bool has_error = false;
     switch (bt) {
@@ -444,14 +400,10 @@ void BuiltinPreCheck::visit(Builtin &builtin)
     if (has_error) {
       builtin.addError() << "The " << builtin.ident
                          << " builtin can not be used with '"
-                         << probe->attach_points[0]->provider << "' probes";
+                         << probe_->attach_points[0]->provider << "' probes";
     }
   } else if (builtin.ident == "__builtin_func") {
-    auto *probe = require_probe(builtin, builtin.ident);
-    if (probe == nullptr)
-      return;
-
-    ProbeType type = probe->get_probetype();
+    ProbeType type = probe_->get_probetype();
     if (type == ProbeType::kprobe || type == ProbeType::uprobe) {
       return;
     }
@@ -466,14 +418,10 @@ void BuiltinPreCheck::visit(Builtin &builtin)
     }
 
     builtin.addError() << "The func builtin can not be used with '"
-                       << probe->attach_points[0]->provider << "' probes";
+                       << probe_->attach_points[0]->provider << "' probes";
   } else if (builtin.is_argx()) {
-    auto *probe = require_probe(builtin, builtin.ident);
-    if (probe == nullptr)
-      return;
-
     int arg_num = atoi(builtin.ident.substr(3).c_str());
-    if (probe->get_probetype() != ProbeType::usdt &&
+    if (probe_->get_probetype() != ProbeType::usdt &&
         static_cast<size_t>(arg_num) >= arch::Host::arguments().size()) {
       builtin.addError() << arch::Host::Machine << " doesn't support "
                          << builtin.ident;
@@ -483,16 +431,12 @@ void BuiltinPreCheck::visit(Builtin &builtin)
       builtin.addError() << "'usermode' builtin is only supported on x86_64";
     }
   } else if (builtin.ident == "args") {
-    auto *probe = require_probe(builtin, builtin.ident);
-    if (probe == nullptr)
-      return;
-
-    ProbeType type = probe->get_probetype();
+    ProbeType type = probe_->get_probetype();
     if (type == ProbeType::fentry || type == ProbeType::fexit ||
         type == ProbeType::uprobe || type == ProbeType::rawtracepoint ||
         type == ProbeType::tracepoint) {
       if ((type == ProbeType::fentry || type == ProbeType::fexit) &&
-          probe->attach_points[0]->target == "bpf") {
+          probe_->attach_points[0]->target == "bpf") {
         builtin.addError() << "The args builtin cannot be used for "
                               "'fentry/fexit:bpf' probes";
       }
@@ -503,21 +447,7 @@ void BuiltinPreCheck::visit(Builtin &builtin)
         << "The args builtin can only be used with "
            "tracepoint, rawtracepoint, fentry/fexit, and uprobe probes ("
         << type << " used here)";
-  } else if (builtin.ident == "__builtin_probe" ||
-             builtin.ident == "__builtin_probetype" ||
-             builtin.ident == "__builtin_elf_is_exe" ||
-             builtin.ident == "__builtin_elf_ino") {
-    require_probe(builtin, builtin.ident);
   }
-}
-
-void BuiltinPreCheck::visit(Call &call)
-{
-  if (call.func == "__builtin_kfunc_allowed") {
-    require_probe(call, call.func);
-  }
-
-  Visitor<BuiltinPreCheck>::visit(call);
 }
 
 void BuiltinPreCheck::visit(For &f)
@@ -536,18 +466,10 @@ void BuiltinPreCheck::visit(For &f)
 
 void BuiltinPreCheck::visit(Probe &probe)
 {
-  auto *old = top_level_node_;
-  top_level_node_ = &probe;
+  auto *old = probe_;
+  probe_ = &probe;
   Visitor<BuiltinPreCheck>::visit(probe);
-  top_level_node_ = old;
-}
-
-void BuiltinPreCheck::visit(Subprog &subprog)
-{
-  auto *old = top_level_node_;
-  top_level_node_ = &subprog;
-  Visitor<BuiltinPreCheck>::visit(subprog);
-  top_level_node_ = old;
+  probe_ = old;
 }
 
 class CallPreCheck : public Visitor<CallPreCheck> {
@@ -564,7 +486,6 @@ public:
   void visit(Identifier &identifier);
   void visit(Probe &probe);
   void visit(String &string);
-  void visit(Subprog &subprog);
   void visit(Unroll &unroll);
 
 private:
@@ -572,7 +493,7 @@ private:
   BPFtrace &bpftrace_;
   std::string func_;
   int func_arg_idx_ = -1;
-  Node *top_level_node_ = nullptr;
+  Probe *probe_ = nullptr;
 };
 
 void CallPreCheck::visit(Call &call)
@@ -612,12 +533,10 @@ void CallPreCheck::visit(Call &call)
   }
 
   // Check probe availability
-  if (auto *probe = dynamic_cast<Probe *>(top_level_node_)) {
-    for (auto *ap : probe->attach_points) {
-      if (!ap->check_available(call.func)) {
-        call.addError() << call.func << " can not be used with \""
-                        << ap->provider << "\" probes";
-      }
+  for (auto *ap : probe_->attach_points) {
+    if (!ap->check_available(call.func)) {
+      call.addError() << call.func << " can not be used with \"" << ap->provider
+                      << "\" probes";
     }
   }
 
@@ -795,13 +714,11 @@ void CallPreCheck::visit(Call &call)
       }
     }
 
-    if (auto *probe = dynamic_cast<Probe *>(top_level_node_)) {
-      ProbeType type = probe->get_probetype();
-      if (type != ProbeType::fentry && type != ProbeType::fexit &&
-          type != ProbeType::iter) {
-        call.addError() << "The path function can only be used with "
-                        << "'fentry', 'fexit', 'iter' probes";
-      }
+    ProbeType type = probe_->get_probetype();
+    if (type != ProbeType::fentry && type != ProbeType::fexit &&
+        type != ProbeType::iter) {
+      call.addError() << "The path function can only be used with "
+                      << "'fentry', 'fexit', 'iter' probes";
     }
   } else if (call.func == "strncmp") {
     if (!call.vargs.at(2).is<Integer>()) {
@@ -861,7 +778,7 @@ void CallPreCheck::visit(For &f)
 
 void CallPreCheck::visit(Probe &probe)
 {
-  top_level_node_ = &probe;
+  probe_ = &probe;
   Visitor<CallPreCheck>::visit(probe);
 }
 
@@ -876,12 +793,6 @@ void CallPreCheck::visit(String &string)
     string.addError() << "String is too long (over " << str_len
                       << " bytes): " << string.value;
   }
-}
-
-void CallPreCheck::visit(Subprog &subprog)
-{
-  top_level_node_ = &subprog;
-  Visitor<CallPreCheck>::visit(subprog);
 }
 
 void CallPreCheck::visit(Unroll &unroll)
@@ -908,10 +819,7 @@ void CallPreCheck::visit(Unroll &unroll)
 Pass CreatePreTypeCheckPass()
 {
   return Pass::create("PreTypeCheck", [](ASTContext &ast, BPFtrace &bpftrace) {
-    // Variable state is effectively reset for each probe and subprog
-    for (auto &subprog : ast.root->functions) {
-      VariablePreCheck().visit(subprog);
-    }
+    // Variable state is effectively reset for each probe
     for (auto &probe : ast.root->probes) {
       VariablePreCheck().visit(probe);
     }

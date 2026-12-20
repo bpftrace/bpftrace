@@ -36,7 +36,6 @@ public:
   void visit(AssignVarStatement &assignment);
   void visit(Unop &unop);
   void visit(Probe &probe);
-  void visit(Subprog &subprog);
   void visit(Cast &cast);
   void visit(For &f);
 
@@ -273,12 +272,6 @@ void FieldAnalyser::visit(Probe &probe)
     attach_func_ = ap->func;
   }
   visit(probe.block);
-}
-
-void FieldAnalyser::visit(Subprog &subprog)
-{
-  probe_ = nullptr;
-  visit(subprog.block);
 }
 
 void FieldAnalyser::visit(Cast &cast)

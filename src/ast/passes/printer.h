@@ -77,7 +77,6 @@ public:
   Buffer visit(ParsedType &type);
   Buffer visit(Variable &var);
   Buffer visit(VariableAddr &var_addr);
-  Buffer visit(SubprogArg &subprog_arg);
   Buffer visit(AttachPoint &ap);
   Buffer visit(Call &call);
   Buffer visit(Sizeof &szof);
@@ -115,7 +114,6 @@ public:
   Buffer visit(Config &config);
   Buffer visit(BlockExpr &block);
   Buffer visit(Macro &macro);
-  Buffer visit(Subprog &subprog);
   Buffer visit(RootImport &imp);
   Buffer visit(StatementImport &imp);
   Buffer visit(Program &program);

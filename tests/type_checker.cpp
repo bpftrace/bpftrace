@@ -1824,21 +1824,12 @@ kprobe:f { $a = (string[65])"hello"; }
 )_" });
 
   test("kprobe:f { let $a : string[64]; }", Mock{ *bpftrace });
-  test("fn f($s : string[64]): void { print($s); }", Mock{ *bpftrace });
-  test("fn f(): string[64] { return \"hello\"; }", Mock{ *bpftrace });
 
   test("kprobe:f { let $a : string[65]; }", Mock{ *bpftrace }, Error{ R"(
 stdin:1:21-31: ERROR: String type is too long (over 64 bytes): string[65]
 kprobe:f { let $a : string[65]; }
                     ~~~~~~~~~~
 )" });
-
-  test("fn f($s : string[65]): void { print($s); }",
-       Mock{ *bpftrace },
-       Error{ "String type is too long (over 64 bytes): string[65]" });
-  test("fn f(): string[65] { return \"hello\"; }",
-       Mock{ *bpftrace },
-       Error{ "String type is too long (over 64 bytes): string[65]" });
 
   // No allocation
   test("kprobe:f { $a = sizeof(string[65]); }", Mock{ *bpftrace });
@@ -2256,7 +2247,6 @@ TEST_F(TypeCheckerTest, implicit_int_cast_literal_errors)
 {
   test("begin { let $a: uint16 = -1; }", Error{});
   test("begin { let $a: uint8 = 10000000; }", Error{});
-  test("fn f(): uint8 { return 10000000; }", Error{});
 }
 
 TEST_F(TypeCheckerTest, unsigned_literal_arithmetic_warnings)
@@ -3683,78 +3673,6 @@ TEST_F(TypeCheckerTest, string_size)
             6UL);
 }
 
-TEST_F(TypeCheckerTest, subprog_return)
-{
-  test("fn f(): void { return; }");
-  test("fn f(): uint8 { return (uint8)1; }");
-
-  // Error location is incorrect: #3063
-  test("fn f(): void { return 1; }", Error{ R"(
-stdin:1:16-25: ERROR: Function f is of type void, cannot return int8
-fn f(): void { return 1; }
-               ~~~~~~~~~
-)" });
-  // Error location is incorrect: #3063
-  test("fn f(): int64 { return; }", Error{ R"(
-ERROR: Function f is of type int64, cannot return void
-fn f(): int64 { return; }
-                ~~~~~~~
-)" });
-
-  const std::string err_msg = "Function f is of type int64, cannot return void";
-  test("fn f(): int64 { $x = 0; }", Error{ err_msg });
-  test("fn f($x: int64): int64 { if ($x > 0) { return 0; } else { $x = 0; } }",
-       Error{ err_msg });
-  test("fn f($x: int64): int64 { if ($x > 0) { return 0; } }",
-       Error{ err_msg });
-  // This was previously allowed, but is no longer allowed. All loops
-  // are treated equally, and therefore we require all paths to return
-  // appropriately ahead of any folding, etc.
-  test("fn f($x: int64): int64 { while ($x) { return 0; } }", Error{ err_msg });
-  test("fn f($x: int64): int64 {"
-       "  if ($x > 0) {"
-       "    if ($x > 0) { return 1; } else { return 0; }"
-       "  } else {"
-       "    if ($x > 0) { return 1; } else { $x = 1; }"
-       "  }"
-       "}",
-       Error{ err_msg });
-}
-
-TEST_F(TypeCheckerTest, subprog_arguments)
-{
-  test("fn f($a : int64): int64 { return $a; }");
-  // Error location is incorrect: #3063
-  test("fn f($a : int64): string { return $a; }", Error{ R"(
-stdin:1:28-38: ERROR: Function f is of type string, cannot return int64
-fn f($a : int64): string { return $a; }
-                           ~~~~~~~~~~
-)" });
-}
-
-TEST_F(TypeCheckerTest, subprog_map)
-{
-  test("fn f(): void { @a = 0; }");
-  test("fn f(): int64 { @a = 0; return @a + 1; }");
-  test("fn f(): void { @a[0] = 0; }");
-  test("fn f(): int64 { @a[0] = 0; return @a[0] + 1; }");
-}
-
-TEST_F(TypeCheckerTest, subprog_builtin)
-{
-  test("fn f(): void { print(\"Hello world\"); }");
-  test("fn f(): uint64 { return nsecs; }");
-  test("fn f(): uint8 { return \"bob\"; }", Error{});
-}
-
-TEST_F(TypeCheckerTest, subprog_builtin_disallowed)
-{
-  // Error location is incorrect: #3063
-  test("fn f(): int64 { return func; }", Error{ R"(
-ERROR: Builtin __builtin_func not supported outside probe
-)" });
-}
-
 class TypeCheckerBTFTest : public TypeCheckerHarness, public test_btf {};
 
 TEST_F(TypeCheckerBTFTest, fentry)
@@ -4808,16 +4726,6 @@ kprobe:f { $x = "foo"; let $y : typeof($x); $y = 2; }
   test("kprobe:f { let $x; let $y : typeof($x); $y = (uint8)2; $x = (uint8)1; "
        "}");
   test(R"(kprobe:f { let $x; let $y : typeof($x); $y = "bar"; $x = "foo"; })");
-}
-
-TEST_F(TypeCheckerTest, typeof_subprog)
-{
-  // Basic subprogram arguments can be defined relatively.
-  test("fn foo($x : int64, $y : typeof($x)) : int8 { return 0; }");
-  test("fn foo($x : typeof($y), $y : int64) : int8 { return 0; }");
-  test("fn foo($x : typeof($y), $y : int64) : typeof($x) { return (int64)0; }");
-  test("fn foo($x : typeof($y), $y : int64) : typeof($y) { return (int64)0; }");
-  test("fn foo($x : typeof($y), $y : int64) : typeof($x) { return 0; }");
 }
 
 TEST_F(TypeCheckerTest, typeof_casts)

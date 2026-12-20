@@ -187,8 +187,6 @@ void MapDefaultKey::visit(Statement &stmt)
 
 void MapDefaultKey::visit(Program &program)
 {
-  for (Subprog *subprog : program.functions)
-    visit(subprog);
   for (Probe *probe : program.probes)
     visit(probe);
 

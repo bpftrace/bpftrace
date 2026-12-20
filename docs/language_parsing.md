@@ -36,7 +36,7 @@ It enforces a strict ordering of sections:
 Header     = "#!" ... "\n"           (shebang line)
 Preamble   = Config | RootImport
 CDefinitions = CPreprocessor | CDefinition
-MainItems  = Probe | Macro | Subprog | MapDeclStmt
+MainItems  = Probe | Macro | MapDeclStmt
 ```
 
 **Constructs at this level:**
@@ -48,7 +48,6 @@ MainItems  = Probe | Macro | Subprog | MapDeclStmt
 | `parse_config`          | `config = { key = value; ... }`           |
 | `parse_root_import`     | `import "path";`                          |
 | `parse_macro`           | `macro name(args) { ... }`                |
-| `parse_subprog`         | `fn name($a: type, ...) : ret_type { ... }` |
 | `parse_map_decl_stmt`   | `let @name = type(max_entries=N);`        |
 | `parse_probe`           | `attach_points /predicate/ { ... }`       |
 

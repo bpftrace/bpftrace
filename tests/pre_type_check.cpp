@@ -81,9 +81,6 @@ TEST(VariablePreCheck, shadowing)
   test("begin { let $x = 1; { let $y = 2; } }");
   test("begin { if (1) { let $x = 1 } else { let $x = 2 } }");
   test("begin { $x = 5; for ($i : 1..10) { print($i) } }");
-  test("fn foo($x: int64): void { let $y = 1 }");
-  test("fn foo($x: int64): void { let $y = 1 } fn bar($y: int64): void { let "
-       "$x = 1 }");
 
   // Errors
   static const std::string error_str =
@@ -97,16 +94,11 @@ TEST(VariablePreCheck, shadowing)
   test("begin { let $i = 5; for ($i : 1..10) { print($i) } }",
        "Loop declaration shadows existing variable: $i");
   test("begin { for ($x : 1..10) { let $x = 1; } }", error_str);
-  test("fn foo($x: int64): void { for ($x : 1..10) { print($x) } }",
-       "Loop declaration shadows existing variable: $x");
-  test("fn foo($x: int64): void { let $x = 1 }", error_str);
   // N.B. these are separate tests of error context so we don't have to include
   // the line/col in the error output
   test("begin { let $x = 1; { let $x = 2 } }",
        "This is the initial declaration.");
   test("begin { $x = 1; { let $x = 2 } }", "This is the initial assignment.");
-  test("fn foo($x: int64): void { for ($x : 1..10) { print($x) } }",
-       "This is the function parameter.");
   test("begin { for ($i : 1..10) { let $i = 1; } }",
        "This is the loop variable.");
 
@@ -122,12 +114,6 @@ begin { let $x = 1; { let $x = 2 } }
 ERROR: Loop declaration shadows existing variable: $i
 begin { $i = 5; for ($i : 1..10) { print($i) } }
                      ~~
-)");
-  test("fn foo($x: int64): void { let $x = 1 }",
-       R"(
-ERROR: Variable $x was already declared. Variable shadowing is not allowed.
-fn foo($x: int64): void { let $x = 1 }
-                          ~~~~~~
 )");
 
   // One test to show the full error context
@@ -147,17 +133,13 @@ TEST(VariablePreCheck, undefined)
   test("begin { $x = 1; print($x) }");
   test("begin { let $x = 1; print($x) }");
   test("begin { $x = 1; $y = $x + 1 }");
-  test("fn foo($x: int64): void { print($x) }");
   test("begin { for ($i : 1..10) { print($i) } }");
-  test("fn foo($z : typeof($x), $x : int64) : int64 { return 0; }");
 
   // Errors
   static const std::string error_str = "Undefined or undeclared variable: $x";
   test("begin { print($x) }", error_str);
   test("begin { $y = $x }", error_str);
   test("begin { $x = $x + 1 }", error_str);
-  test("fn foo($x: int64): void { print($y) }",
-       "Undefined or undeclared variable: $y");
   test("begin { $x += 0 }", error_str);
   test("begin { $x >>= 0 }", error_str);
   test(R"(
@@ -172,8 +154,6 @@ TEST(VariablePreCheck, undefined)
   test("begin { for ($x : 0..5) { print($x); } print($x); }", error_str);
   test("begin { $a = 1; $b = &$x; }", error_str);
   test("begin { let $x = { let $y = $x; $y }; print($x) }", error_str);
-  test("fn foo($z : int64, $y : typeof($x)) : int64 { return 0; }", error_str);
-  test("fn foo($z : int64, $y : int64) : typeof($x) { return 0; }", error_str);
 
   // Errors with source location
   test("begin { $y = $x }", R"(
@@ -191,7 +171,6 @@ TEST(VariablePreCheck, used_before_assigned)
   test("begin { let $a; if comptime (typeinfo($a).base_ty == \"int\") { $a = "
        "1; } print($a); }");
   // No warning inside meta functions
-  test("fn foo($z : typeof($x), $x : int64) : int64 { return 0; }");
   test("begin { let $x; let $y : typeof($x) = 1; $x = 1; }");
   test("begin { let $x; let $y : typeof({ print(1); $x }) = 1; $x = 1; }");
   test("begin { let $x; some_func(&$x); print($x); $x = 1; }");
@@ -222,13 +201,9 @@ TEST(VariablePreCheck, never_assigned)
   test("begin { let $x; some_func(&$x); print($x) }");
   test("k:f { $a = { let $x = 1; $x + 1 }; }");
   test("begin { print(1); } k:f { $a = { let $x = 1; $x + 1 }; }");
-  test("fn foo($a : int64) : int8 { return 0; } begin { let $x; $x = 1; }");
-  test("fn foo($a : int64) : int8 { return 0; } fn bar($a : int64) : int8 { "
-       "let $x; $x = 2; return 0; }");
 
   // Warnings
   test("begin { let $x; }", "", "Variable $x was never assigned to.");
-  test("fn foo(): void { let $x; }", "", "Variable $x was never assigned to.");
 
   // Warnings with source location
   test("begin { let $x; }", "", R"(
@@ -479,8 +454,6 @@ fexit:k { __builtin_func }
 TEST(BuiltinPreCheck, kfunc_allowed)
 {
   test(R"(kprobe:k { $x = __builtin_kfunc_allowed("bpf_probe_read"); })");
-  test(R"(fn f(): void { $x = __builtin_kfunc_allowed("bpf_probe_read"); })",
-       "ERROR: Builtin __builtin_kfunc_allowed not supported outside probe");
 }
 
 TEST(BuiltinPreCheck, argx_in_session_probe)
