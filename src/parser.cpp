@@ -2223,8 +2223,8 @@ Expression Parser::parse_primary()
     // When the condition is parenthesized, consume the parens explicitly and
     // parse a full expression inside. This prevents the paren content from
     // being misinterpreted as a record.
-    // Without parens, parse as a unary expression so that the opening '{' of
-    // the block is not consumed as part of a binary expression.
+    // Without parens, parse a full expression. The opening '{' marks
+    // the beginning of the if block.
     Expression cond;
     consume_layout();
     if (peek() == '(') {
@@ -2232,7 +2232,7 @@ Expression Parser::parse_primary()
       cond = parse_expression();
       expect(')');
     } else {
-      cond = parse_unary();
+      cond = parse_expression();
     }
     auto *then_block = parse_block();
     auto sp = save_point();
