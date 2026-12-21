@@ -307,7 +307,7 @@ macro curtask()
 // e.g. `delete(@mymap[3, "hello"]);`.
 //
 // ```bpftrace
-// kprobe:dummy {
+// BEGIN {
 //   @scalar = 1;
 //   delete(@scalar); // ok
 //   @single["hello"] = 1;
@@ -419,7 +419,7 @@ macro elapsed()
 // Error if called with a map that has no keys (aka scalar map).
 //
 // ```bpftrace
-// kprobe:dummy {
+// BEGIN {
 //   @map[2] = (1, "hello");
 //   let $val;
 //   if (find(@map, 2, $val)) {
@@ -496,7 +496,7 @@ macro gid()
 // Error if called with a map that has no keys (aka scalar map).
 //
 // ```bpftrace
-// kprobe:dummy {
+// BEGIN {
 //   @associative[1,2] = 1;
 //   if (!has_key(@associative, (1,3))) { // ok
 //     print(("bye"));
@@ -683,7 +683,7 @@ macro jiffies()
 // ```bpftrace
 // kprobe:do_nanosleep
 // {
-//   printf("%s\n", ksym(reg("ip")));
+//   printf("%s\n", ksym(reg("pc")));
 // }
 // // Prints: do_nanosleep
 // ```
@@ -1079,7 +1079,7 @@ macro leader_comm()
 // Consider the following program:
 //
 // ```bpftrace
-// kprobe:f {
+// kprobe:find_ge_pid {
 //   @[func] += arg0 / 10;
 // }
 // ```
@@ -1166,7 +1166,7 @@ macro leader_comm()
 // Colors are supported too, using standard terminal escape sequences:
 //
 // ```bpftrace
-// print("\033[31mRed\t\033[33mYellow\033[0m\n")
+// BEGIN { printf("\033[31mRed\t\033[33mYellow\033[0m\n"); }
 // ```
 
 // :summary Returns the fully expanded name of the current probe.
@@ -1750,7 +1750,7 @@ macro dw_ustack()
 // ```bpftrace
 // uprobe:/bin/bash:readline
 // {
-//   printf("%s\n", usym(reg("ip")));
+//   printf("%s\n", usym(reg("pc")));
 // }
 // // Prints: readline
 // ```
