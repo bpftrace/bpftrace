@@ -40,6 +40,9 @@ public:
 
   Result<OK> write_all(std::span<const char> bytes);
 
+  // Replace the destination, preserving access permissions for regular files.
+  Result<OK> replace(const std::filesystem::path &destination);
+
 private:
   TempFile(std::filesystem::path &&path, int fd)
       : path_(std::move(path)), fd_(fd) {};

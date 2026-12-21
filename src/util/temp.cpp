@@ -1,6 +1,8 @@
 #include <cerrno>
+#include <cstdio>
 #include <cstring>
 #include <fcntl.h>
+#include <sys/stat.h>
 #include <unistd.h>
 
 #include "log.h"
@@ -85,6 +87,31 @@ Result<OK> TempFile::write_all(std::span<const char> bytes)
     done += rc;
     left -= rc;
   }
+  return OK();
+}
+
+Result<OK> TempFile::replace(const std::filesystem::path &destination)
+{
+  struct stat st;
+  if (::lstat(destination.c_str(), &st) == 0) {
+    if (S_ISREG(st.st_mode)) {
+      const auto mode = st.st_mode & (S_IRWXU | S_IRWXG | S_IRWXO);
+      if (::fchmod(fd_, mode) != 0) {
+        return make_error<SystemError>("failed to preserve permissions for '" +
+                                       destination.string() + "'");
+      }
+    }
+  } else if (errno != ENOENT) {
+    return make_error<SystemError>("failed to inspect '" +
+                                   destination.string() + "'");
+  }
+
+  if (::rename(path_.c_str(), destination.c_str()) != 0) {
+    return make_error<SystemError>("failed to replace '" +
+                                   destination.string() + "'");
+  }
+  close(fd_);
+  fd_ = -1;
   return OK();
 }
 
