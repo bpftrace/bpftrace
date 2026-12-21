@@ -1173,53 +1173,6 @@ Buffer Formatter::visit(Probe& probe)
   return buffer;
 }
 
-Buffer Formatter::visit(SubprogArg& arg)
-{
-  return Buffer()
-      .text(arg.var->ident)
-      .text(" : ")
-      .append(format(arg.typeof,
-                     metadata,
-                     max_width - (arg.var->ident.size() + 3)));
-}
-
-Buffer Formatter::visit(Subprog& subprog)
-{
-  auto block_metadata = metadata.before(subprog.block->loc->current.begin);
-  auto return_buffer = format(subprog.return_type,
-                              metadata,
-                              max_width - (subprog.name.size() + 7));
-  auto args_buffer = format_list(
-      subprog.args, ", ", metadata, max_width - (subprog.name.size() + 5));
-  auto block_buffer = format(subprog.block, metadata, max_width - kIndentWidth);
-  Buffer decl;
-  if (args_buffer.lines() > 1 ||
-      (args_buffer.width() + return_buffer.width() + 12) > max_width) {
-    // Does not fit on a single line, use the multi-line format.
-    decl = Buffer()
-               .text("fn ")
-               .text(subprog.name)
-               .text("(")
-               .append(std::move(args_buffer), kIndentWidth)
-               .text(") : ")
-               .append(std::move(return_buffer));
-  } else {
-    // Fit the function declaration on a single line.
-    decl = Buffer()
-               .text("fn ")
-               .text(subprog.name)
-               .text("(")
-               .append(std::move(args_buffer))
-               .text(") : ")
-               .append(std::move(return_buffer));
-  }
-  return decl.metadata(block_metadata)
-      .line_break()
-      .text("{")
-      .append(std::move(block_buffer), kIndentWidth)
-      .text("}");
-}
-
 Buffer Formatter::visit(RootImport& imp)
 {
   return Buffer().text("import \"").text(imp.name).text("\";");
@@ -1304,9 +1257,6 @@ Buffer Formatter::visit(Program& program)
   }
   for (auto* map_decl : program.map_decls) {
     top_level.emplace(map_decl->loc->current, map_decl);
-  }
-  for (auto* function : program.functions) {
-    top_level.emplace(function->loc->current, function);
   }
   for (auto* probe : program.probes) {
     top_level.emplace(probe->loc->current, probe);

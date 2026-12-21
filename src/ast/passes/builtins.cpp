@@ -55,14 +55,12 @@ public:
       }
     } else if (call.func == "__builtin_kfunc_allowed" &&
                call.vargs.size() == 1) {
-      if (auto *probe = current_probe(); probe != nullptr) {
-        ProbeType type = probetype(probe->attach_points.front()->provider);
-        bpf_prog_type prog_type = progtype(type);
-        if (auto *kfunc = call.vargs.at(0).as<String>()) {
-          return ast_.make_node<Boolean>(kfunc->loc,
-                                         bpftrace_.feature_->kfunc_allowed(
-                                             kfunc->value.c_str(), prog_type));
-        }
+      ProbeType type = probetype(probe_->attach_points.front()->provider);
+      bpf_prog_type prog_type = progtype(type);
+      if (auto *kfunc = call.vargs.at(0).as<String>()) {
+        return ast_.make_node<Boolean>(
+            kfunc->loc,
+            bpftrace_.feature_->kfunc_allowed(kfunc->value.c_str(), prog_type));
       }
     } else if (call.func == "__builtin_is_literal" && call.vargs.size() == 1) {
       return ast_.make_node<Boolean>(call.vargs.at(0).loc(),
@@ -74,28 +72,14 @@ public:
 
   std::optional<Expression> visit(Probe &probe)
   {
-    auto *old = top_level_node_;
-    top_level_node_ = &probe;
+    auto *old = probe_;
+    probe_ = &probe;
     auto result = Visitor<Builtins, std::optional<Expression>>::visit(probe);
-    top_level_node_ = old;
-    return result;
-  }
-
-  std::optional<Expression> visit(Subprog &subprog)
-  {
-    auto *old = top_level_node_;
-    top_level_node_ = &subprog;
-    auto result = Visitor<Builtins, std::optional<Expression>>::visit(subprog);
-    top_level_node_ = old;
+    probe_ = old;
     return result;
   }
 
 private:
-  Probe *current_probe() const
-  {
-    return dynamic_cast<Probe *>(top_level_node_);
-  }
-
   std::optional<Expression> fold_builtin(const std::string &ident,
                                          const Location &loc)
   {
@@ -115,32 +99,28 @@ private:
       return ast_.make_node<Boolean>(loc, bpftrace_.safe_mode_);
     }
 
-    auto *probe = current_probe();
-    if (probe == nullptr) {
-      return std::nullopt;
-    }
-
     if (ident == "__builtin_probe") {
-      return ast_.make_node<String>(loc,
-                                    probe->attach_points.empty()
-                                        ? "none"
-                                        : probe->attach_points.front()->name());
+      return ast_.make_node<String>(
+          loc,
+          probe_->attach_points.empty()
+              ? "none"
+              : probe_->attach_points.front()->name());
     }
     if (ident == "__builtin_probetype") {
       return ast_.make_node<String>(
           loc,
-          probe->attach_points.empty()
+          probe_->attach_points.empty()
               ? "none"
               : probetypeName(
-                    probetype(probe->attach_points.front()->provider)));
+                    probetype(probe_->attach_points.front()->provider)));
     }
     if (ident == "__builtin_elf_is_exe") {
       return ast_.make_node<Boolean>(
-          loc, util::is_exe(probe->attach_points.front()->target));
+          loc, util::is_exe(probe_->attach_points.front()->target));
     }
     if (ident == "__builtin_elf_ino") {
       return ast_.make_node<Integer>(
-          loc, util::file_ino(probe->attach_points.front()->target));
+          loc, util::file_ino(probe_->attach_points.front()->target));
     }
 
     return std::nullopt;
@@ -218,7 +198,7 @@ private:
 
   ASTContext &ast_;
   BPFtrace &bpftrace_;
-  Node *top_level_node_ = nullptr;
+  Probe *probe_ = nullptr;
 };
 
 } // namespace

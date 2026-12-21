@@ -37,12 +37,12 @@ void test(const std::string &input, int expected_result = 0)
 
 TEST(control_flow_analyser, simple_return)
 {
-  test("fn test(): int64 { $x = 0; return 0; }", 0);
+  test("begin { $x = 0; return 0; }", 0);
 }
 
 TEST(control_flow_analyser, if_else)
 {
-  test("fn test($x: int64): int64 {"
+  test("begin { $x = 1;"
        "  if ($x > 0) { return 0; } else { return 1; }"
        "}",
        0);
@@ -50,7 +50,7 @@ TEST(control_flow_analyser, if_else)
 
 TEST(control_flow_analyser, if_branches)
 {
-  test("fn test($x: int64): int64 {"
+  test("begin { $x = 1;"
        "  if ($x > 0) {"
        "    if ($x > 0) { return 1; } else { return 0; }"
        "  } else {"
@@ -60,9 +60,9 @@ TEST(control_flow_analyser, if_branches)
        0);
 }
 
-TEST(control_flow_analyser, void_return_type)
+TEST(control_flow_analyser, implicit_return)
 {
-  test("fn test() : void {}", 0);
+  test("begin {}", 0);
 }
 
 } // namespace bpftrace::test::control_flow_analyser

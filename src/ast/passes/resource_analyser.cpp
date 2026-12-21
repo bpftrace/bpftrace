@@ -42,7 +42,6 @@ public:
 
   using Visitor<ResourceAnalyser>::visit;
   void visit(Probe &probe);
-  void visit(Subprog &subprog);
   void visit(BlockExpr &block);
   void visit(Builtin &builtin);
   void visit(Call &call);
@@ -165,17 +164,6 @@ void ResourceAnalyser::visit(Probe &probe)
 {
   probe_ = &probe;
   Visitor<ResourceAnalyser>::visit(probe);
-}
-
-void ResourceAnalyser::visit(Subprog &subprog)
-{
-  probe_ = nullptr;
-  scope_stack_.push_back(&subprog);
-  for (auto *arg : subprog.args) {
-    variables_[&subprog].insert(arg->var->ident);
-  }
-  Visitor<ResourceAnalyser>::visit(subprog);
-  scope_stack_.pop_back();
 }
 
 void ResourceAnalyser::visit(BlockExpr &block)

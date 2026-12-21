@@ -317,7 +317,6 @@ public:
   void visit(Record &record);
   void visit(Sizeof &szof);
   void visit(String &str);
-  void visit(Subprog &subprog);
   void visit(Tuple &tuple);
   void visit(TupleAccess &acc);
   void visit(Typeof &typeof);
@@ -417,8 +416,6 @@ private:
                             const SizedType &type,
                             Node &error_node,
                             const std::string &name);
-  Probe *get_probe();
-  Probe *get_probe(Node &node, std::string name = "");
   SizedType get_stack_type(Call &call, bool kernel);
 };
 
@@ -599,11 +596,8 @@ void TypeRuleCollector::resolve_fields(const SizedType &type, Probe *probe)
     return;
   }
 
-  if (probe) {
-    auto *ap = probe->attach_points[0];
-    if (Dwarf *dwarf = bpftrace_.get_dwarf(*ap)) {
-      dwarf->resolve_fields(type);
-    }
+  if (Dwarf *dwarf = bpftrace_.get_dwarf(*probe->attach_points[0])) {
+    dwarf->resolve_fields(type);
   }
 
   if (bpftrace_.has_btf_data()) {
@@ -827,12 +821,9 @@ void TypeRuleCollector::visit(Builtin &builtin)
   if (simple_it != SIMPLE_BUILTIN_TYPES.end()) {
     builtin_type = simple_it->second();
   } else if (builtin.ident == "ctx") {
-    auto *probe = get_probe(builtin, builtin.ident);
-    if (probe == nullptr)
-      return;
-    ProbeType pt = probetype(probe->attach_points[0]->provider);
+    ProbeType pt = probetype(probe_->attach_points[0]->provider);
     bpf_prog_type bt = progtype(pt);
-    std::string func = probe->attach_points[0]->func;
+    std::string func = probe_->attach_points[0]->func;
     builtin_type = CreatePointer(CreateNone());
     switch (bt) {
       case BPF_PROG_TYPE_KPROBE: {
@@ -874,12 +865,9 @@ void TypeRuleCollector::visit(Builtin &builtin)
                                    AddrSpace::kernel);
     }
   } else if (builtin.ident == "__builtin_retval") {
-    auto *probe = get_probe(builtin, builtin.ident);
-    if (probe == nullptr)
-      return;
-    ProbeType type = probe->get_probetype();
+    ProbeType type = probe_->get_probetype();
     if (type == ProbeType::fentry || type == ProbeType::fexit) {
-      const auto *arg = bpftrace_.structs.GetProbeArg(*probe,
+      const auto *arg = bpftrace_.structs.GetProbeArg(*probe_,
                                                       RETVAL_FIELD_NAME);
       if (arg) {
         builtin_type = arg->type;
@@ -908,29 +896,19 @@ void TypeRuleCollector::visit(Builtin &builtin)
     builtin_type = CreateString(COMM_SIZE);
     builtin_type.SetAS(AddrSpace::kernel);
   } else if (builtin.ident == "__builtin_func") {
-    auto *probe = get_probe(builtin, builtin.ident);
-    if (probe == nullptr)
-      return;
-    ProbeType type = probe->get_probetype();
+    ProbeType type = probe_->get_probetype();
     if (type == ProbeType::uprobe || type == ProbeType::uretprobe) {
       builtin_type = CreateUSym();
     } else {
       builtin_type = CreateKSym();
     }
   } else if (builtin.is_argx()) {
-    auto *probe = get_probe(builtin, builtin.ident);
-    if (probe == nullptr)
-      return;
     builtin_type = CreateUInt64();
     builtin_type.SetAS(
-        find_addrspace(probetype(probe->attach_points[0]->provider)));
+        find_addrspace(probetype(probe_->attach_points[0]->provider)));
   } else if (builtin.ident == "args") {
-    auto *probe = get_probe(builtin, builtin.ident);
-    if (probe == nullptr)
-      return;
-
-    ProbeType type = probe->get_probetype();
-    auto type_name = probe->args_typename();
+    ProbeType type = probe_->get_probetype();
+    auto type_name = probe_->args_typename();
     if (!type_name) {
       builtin.addError() << "Unable to resolve unique type name.";
       return;
@@ -985,7 +963,7 @@ void TypeRuleCollector::visit(Builtin &builtin)
       // Record offsets differ from ctx offsets. Codegen uses the original
       // struct for direct field reads, rather than marking this record as ctx.
       builtin_type = CreateRecord(Struct::CreateRecord(fields, names));
-      builtin_type.SetAS(probe->attach_points.front()->target == "syscalls"
+      builtin_type.SetAS(probe_->attach_points.front()->target == "syscalls"
                              ? AddrSpace::user
                              : AddrSpace::kernel);
     }
@@ -1240,15 +1218,11 @@ void TypeRuleCollector::visit(Call &call)
       return_type = CreateUInt64();
       return_type.SetAS(AddrSpace::kernel);
     } else if (call.func == "__builtin_uaddr") {
-      auto *probe = get_probe(call, call.func);
-      if (probe == nullptr)
-        return;
-
       size_t pointee_size = 64;
 
       if (!call.vargs.empty() && call.vargs.at(0).is<String>()) {
         auto name = call.vargs.at(0).as<String>()->value;
-        const auto &target = probe->attach_points[0]->target;
+        const auto &target = probe_->attach_points[0]->target;
 
         auto sym = bpftrace_.resolve_uname(name, target);
         if (sym) {
@@ -1459,13 +1433,7 @@ SizedType update_cast_expr(const SizedType &cast_ty,
   // case : begin { @foo = (struct Foo)0; }
   // case : profile:hz:99 $task = (struct task_struct *)curtask.
   if (updated_ty.GetAS() == AddrSpace::none) {
-    if (probe) {
-      ProbeType type = probe->get_probetype();
-      updated_ty.SetAS(find_addrspace(type));
-    } else {
-      // Assume kernel space for data in subprogs.
-      updated_ty.SetAS(AddrSpace::kernel);
-    }
+    updated_ty.SetAS(find_addrspace(probe->get_probetype()));
   }
   return updated_ty;
 }
@@ -1474,7 +1442,7 @@ void TypeRuleCollector::visit(Cast &cast)
 {
   visit(cast.expr);
 
-  auto *probe = get_probe();
+  auto *probe = probe_;
   // Account for the race condition whereby the expression type may resolve
   // before the cast type even though they both need resolution to determine the
   // final cast type, e.g. `@ = (int8[])"hello"`
@@ -1534,7 +1502,7 @@ void TypeRuleCollector::visit(FieldAccess &acc)
 {
   visit(acc.expr);
 
-  auto *probe = get_probe();
+  auto *probe = probe_;
   resolver_.add_type_rule({
       .output = &acc,
       .inputs = { &acc.expr.node() },
@@ -1567,9 +1535,6 @@ void TypeRuleCollector::visit(FieldAccess &acc)
         }
 
         if (expr_type.is_funcarg) {
-          if (probe == nullptr) {
-            return CreateNone();
-          }
           const auto *arg = bpftrace_.structs.GetProbeArg(*probe, acc.field);
           if (arg) {
             result_type = arg->type;
@@ -1975,7 +1940,7 @@ void TypeRuleCollector::visit(Offsetof &offof)
   visit(*offof.type_of);
   // This type will change later depending on what integer literal it resolves
   // to in AstTransformer but for now set it to the smallest uint
-  auto *probe = get_probe();
+  auto *probe = probe_;
   resolver_.add_type_rule({
       .output = &offof,
       .inputs = { offof.type_of },
@@ -2044,43 +2009,6 @@ void TypeRuleCollector::visit(String &str)
   auto type = CreateString(str.value.size() + 1);
   type.SetAS(AddrSpace::kernel);
   resolver_.set_type(&str, type);
-}
-
-void TypeRuleCollector::visit(Subprog &subprog)
-{
-  // Note that we visit the subprogram and process arguments *after*
-  // constructing the stack with the variable states. This is because the
-  // arguments, etc. may have types defined in terms of the arguments
-  // themselves. We already handle detecting circular dependencies.
-  scope_stack_.push_back(&subprog);
-  probe_ = nullptr;
-
-  for (SubprogArg *arg : subprog.args) {
-    ScopedVariable scoped_var = std::make_pair(&subprog, arg->var->ident);
-
-    if (std::holds_alternative<ParsedType *>(arg->typeof->record)) {
-      auto ty = resolve_parsed_type(std::get<ParsedType *>(arg->typeof->record),
-                                    *arg->typeof);
-      if (ty) {
-        resolver_.set_type(scoped_var, *ty);
-        resolver_.set_type(arg->typeof, *ty);
-        if (ty->GetSize() != 0) {
-          sized_decl_vars_.insert(scoped_var);
-        }
-      }
-    } else {
-      sized_decl_vars_.insert(scoped_var);
-      visit(arg->typeof);
-      resolver_.add_pass_through(arg->typeof, scoped_var);
-    }
-
-    visit(arg->var);
-  }
-
-  visit(subprog.block);
-  visit(subprog.return_type);
-
-  scope_stack_.pop_back();
 }
 
 void TypeRuleCollector::visit(Typeof &typeof)
@@ -2634,23 +2562,6 @@ SizedType TypeRuleCollector::get_locked_node(const TypeVariable &node,
     return found_locked->second;
   }
   return CreateNone();
-}
-
-Probe *TypeRuleCollector::get_probe()
-{
-  return probe_;
-}
-
-Probe *TypeRuleCollector::get_probe(Node &node, std::string name)
-{
-  if (probe_ == nullptr) {
-    if (name.empty()) {
-      node.addError() << "Feature not supported outside probe";
-    } else {
-      node.addError() << "Builtin " << name << " not supported outside probe";
-    }
-  }
-  return probe_;
 }
 
 SizedType TypeRuleCollector::get_stack_type(Call &call, bool kernel)

@@ -70,7 +70,6 @@ public:
   void visit(AssignVarStatement &assignment);
   void visit(VarDeclStatement &decl);
   void visit(Probe &probe);
-  void visit(Subprog &subprog);
   void visit(Program &program);
 
 private:
@@ -100,7 +99,7 @@ private:
     return loop_depth_ > 0;
   };
 
-  Node *top_level_node_ = nullptr;
+  Probe *probe_ = nullptr;
 
   std::map<std::string, bpf_map_type> bpf_map_type_;
 
@@ -568,11 +567,6 @@ void TypeChecker::check_kfunc(Call &call)
     return;
   }
 
-  auto *probe = dynamic_cast<Probe *>(top_level_node_);
-  if (probe == nullptr) {
-    return;
-  }
-
   if (call.func == "bpf_session_is_return") {
     // We don't currently pass the attach type when testing if a kprobe is
     // allowed, which is needed to test this kfunc. This kfunc is also only used
@@ -580,7 +574,7 @@ void TypeChecker::check_kfunc(Call &call)
     return;
   }
 
-  for (AttachPoint *ap : probe->attach_points) {
+  for (AttachPoint *ap : probe_->attach_points) {
     bpf_prog_type prog_type = progtype(probetype(ap->provider));
     if (!bpftrace_.feature_->kfunc_allowed(call.func.c_str(), prog_type)) {
       auto &err = call.addError();
@@ -596,11 +590,10 @@ void TypeChecker::check_kfunc(Call &call)
 void TypeChecker::check_helper(Call &call)
 {
   auto func_id = helper_id_from_name(call.func);
-  auto *probe = dynamic_cast<Probe *>(top_level_node_);
-  if (!func_id || probe == nullptr) {
+  if (!func_id) {
     return;
   }
-  for (AttachPoint *ap : probe->attach_points) {
+  for (AttachPoint *ap : probe_->attach_points) {
     bpf_prog_type prog_type = progtype(probetype(ap->provider));
     // Helper availability for tracing programs depends on the attach target,
     // so leave these to the verifier.
@@ -931,7 +924,7 @@ void TypeChecker::visit(Jump &jump)
 {
   if (jump.ident == JumpType::RETURN) {
     visit(jump.return_value);
-    if (dynamic_cast<Probe *>(top_level_node_)) {
+    if (probe_) {
       if (jump.return_value.has_value()) {
         const auto &ty = type_map_.type(*jump.return_value);
         if (!ty.IsIntegerTy()) {
@@ -1250,37 +1243,9 @@ void TypeChecker::visit(VarDeclStatement &decl)
 
 void TypeChecker::visit(Probe &probe)
 {
-  top_level_node_ = &probe;
+  probe_ = &probe;
   visit(probe.attach_points);
   visit(probe.block);
-}
-
-void TypeChecker::visit(Subprog &subprog)
-{
-  top_level_node_ = &subprog;
-
-  // Validate that arguments are set.
-  visit(subprog.args);
-  for (SubprogArg *arg : subprog.args) {
-    if (type_map_.type(arg->typeof).IsNoneTy()) {
-      arg->addError() << "Unable to resolve argument type.";
-    } else {
-      check_string_size(*arg->typeof, type_map_.type(arg->typeof));
-    }
-  }
-
-  // Visit all statements.
-  visit(subprog.block);
-
-  // Validate that the return type is valid.
-  visit(subprog.return_type);
-  if (type_map_.type(subprog.return_type).IsNoneTy()) {
-    subprog.return_type->addError()
-        << "Unable to resolve suitable return type.";
-  } else {
-    check_string_size(*subprog.return_type,
-                      type_map_.type(subprog.return_type));
-  }
 }
 
 bool TypeChecker::check_string_size(Node &node, const SizedType &ty)

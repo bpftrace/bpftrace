@@ -49,7 +49,7 @@ private:
   ASTContext &ast_;
   std::optional<std::reference_wrapper<BPFtrace>> bpftrace_;
 
-  Node *top_level_node_ = nullptr;
+  Probe *probe_ = nullptr;
 };
 
 } // namespace
@@ -786,14 +786,14 @@ std::optional<Expression> LiteralFolder::visit(ExprStatement &expr)
 
 std::optional<Expression> LiteralFolder::visit(Probe &probe)
 {
-  top_level_node_ = &probe;
+  probe_ = &probe;
   return Visitor<LiteralFolder, std::optional<Expression>>::visit(probe);
 }
 
 std::optional<Expression> LiteralFolder::visit(Builtin &builtin)
 {
   if (builtin.ident == "__builtin_usermode") {
-    if (auto *probe = dynamic_cast<Probe *>(top_level_node_)) {
+    if (auto *probe = probe_) {
       for (auto *ap : probe->attach_points) {
         if (!ap->check_available(builtin.ident)) {
           auto probe_type = probetype(ap->provider);

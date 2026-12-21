@@ -118,7 +118,7 @@ aot.call.ustack_stack_mode_env_override
 aot.call.ustack_stack_mode_env_perf
 aot.call.ustack_stack_mode_env_raw
 aot.call.usym
-aot.call.variable_probe_subprog_scratch_buf
+aot.call.variable_multi_probe_scratch_buf
 aot.call.variable_scratch_buf
 aot.for.map create map in body
 aot.for.map nested count

@@ -32,7 +32,6 @@ private:
   ast::StatementImport *parse_statement_import();
   ast::Macro *parse_macro();
   ast::Expression parse_macro_arg();
-  ast::Subprog *parse_subprog();
   ast::MapDeclStatement *parse_map_decl_stmt();
   ast::Config *parse_config();
   void skip_config_block(const std::string &err_msg);

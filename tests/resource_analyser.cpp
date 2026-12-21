@@ -61,11 +61,6 @@ TEST(resource_analyser, multiple_lhist_bounds_in_single_map)
        false);
 }
 
-TEST(resource_analyser, printf_in_subprog)
-{
-  test(R"(fn greet(): void { printf("Hello, world\n"); })", true);
-}
-
 TEST(resource_analyser, fmt_string_args_size_ints)
 {
   RequiredResources resources;
@@ -141,9 +136,6 @@ TEST(resource_analyser, variable_scratch_buffers)
   EXPECT_EQ(resources.variable_buffers, 2);
 
   test(R"(begin { $x = 1; } end { $x = 2; })", true, &resources, 0);
-  EXPECT_EQ(resources.variable_buffers, 2);
-
-  test(R"(fn foo(): void { $x = 1; } begin { $x = 2; })", true, &resources, 0);
   EXPECT_EQ(resources.variable_buffers, 2);
 
   test(

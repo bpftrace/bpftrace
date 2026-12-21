@@ -594,11 +594,6 @@ TEST_F(field_analyser_dwarf, dwarf_types_bitfields)
   // NOLINTEND(bugprone-unchecked-optional-access)
 }
 
-TEST(field_analyser_subprog, struct_cast)
-{
-  test("struct x { int a; } fn f(): void { $s = (struct x *)0; }", true);
-}
-
 #endif // HAVE_LIBDW
 
 } // namespace bpftrace::test::field_analyser

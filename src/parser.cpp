@@ -129,7 +129,7 @@ Program *Parser::parse_program()
     break;
   }
 
-  // Main loop: probes, macros, functions, and map declarations.
+  // Main loop: probes, macros, and map declarations.
   while (!at_end() && !has_errors()) {
     consume_layout();
     if (at_end()) {
@@ -140,7 +140,7 @@ Program *Parser::parse_program()
     if (peek() == '#' && peek(1) != '!') {
       auto current_pos = get_current_line_col();
       c_stmts.push_back(parse_c_preprocessor());
-      error("C definitions must appear before probes and functions",
+      error("C definitions must appear before probes and macros",
             current_pos.line,
             current_pos.col,
             line_,
@@ -149,7 +149,7 @@ Program *Parser::parse_program()
       if (looks_like_c_definition()) {
         auto current_pos = get_current_line_col();
         c_stmts.push_back(parse_c_definition());
-        error("C definitions must appear before probes and functions",
+        error("C definitions must appear before probes and macros",
               current_pos.line,
               current_pos.col,
               line_,
@@ -162,11 +162,11 @@ Program *Parser::parse_program()
         }
       }
     } else if (kw == "config") {
-      skip_config_block("config must appear before probes and functions");
+      skip_config_block("config must appear before probes and macros");
     } else if (kw == "import") {
       auto current_pos = get_current_line_col();
       match("import");
-      error("root imports must appear before probes and functions",
+      error("root imports must appear before probes and macros",
             current_pos.line,
             current_pos.col,
             line_,
@@ -179,11 +179,6 @@ Program *Parser::parse_program()
       auto *macro = parse_macro();
       if (macro) {
         root_stmts.emplace_back(macro);
-      }
-    } else if (kw == "fn") {
-      auto *subprog = parse_subprog();
-      if (subprog) {
-        root_stmts.emplace_back(subprog);
       }
     } else if (kw == "let") {
       // At root level, `let @...` is a map declaration.
@@ -554,74 +549,6 @@ Expression Parser::parse_macro_arg()
   auto loc = make_loc(begin_line, begin_col, line_, col_);
   auto *id = ctx_.make_node<Identifier>(loc, std::move(*ident));
   return { id };
-}
-
-Subprog *Parser::parse_subprog()
-{
-  PARSE_TRACE("parse_subprog");
-  auto [begin_line, begin_col] = get_current_line_col();
-  if (!expect("fn")) {
-    return nullptr;
-  }
-
-  auto name = consume_identifier("expected function name");
-  if (!name) {
-    return nullptr;
-  }
-  auto name_loc = make_loc(begin_line, begin_col, line_, col_);
-
-  if (!expect('(')) {
-    return nullptr;
-  }
-
-  SubprogArgList args;
-  consume_layout();
-  if (peek() != ')') {
-    // Parse first arg: $var : type
-    while (true) {
-      consume_layout();
-      auto [arg_line, arg_col] = get_current_line_col();
-      if (peek() != '$') {
-        error("expected variable in function argument");
-        break;
-      }
-      auto var_name = consume_variable();
-      auto var_loc = make_loc(arg_line, arg_col, line_, col_);
-      auto *var = ctx_.make_node<Variable>(var_loc, var_name);
-      if (!expect(':')) {
-        break;
-      }
-      auto *type = parse_type_annotation(true);
-      if (!type) {
-        break;
-      }
-      auto arg_loc = make_loc(arg_line, arg_col, line_, col_);
-      args.push_back(ctx_.make_node<SubprogArg>(arg_loc, var, type));
-      if (!match(',')) {
-        break;
-      }
-    }
-  }
-
-  if (!expect(')')) {
-    return nullptr;
-  }
-  if (!expect(':')) {
-    return nullptr;
-  }
-
-  auto *return_type = parse_type_annotation(true);
-  if (!return_type) {
-    return nullptr;
-  }
-
-  auto *block = parse_block(false);
-  if (!block) {
-    return nullptr;
-  }
-
-  return ctx_.make_node<Subprog>(
-      name_loc, std::move(*name), return_type, std::move(args), block);
 }
 
 MapDeclStatement *Parser::parse_map_decl_stmt()
