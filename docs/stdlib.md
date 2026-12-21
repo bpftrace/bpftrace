@@ -344,7 +344,7 @@ The, now deprecated, API (supported in version &lt;= 0.21.x) of passing map argu
 e.g. `delete(@mymap[3, "hello"]);`.
 
 ```bpftrace
-kprobe:dummy {
+BEGIN {
   @scalar = 1;
   delete(@scalar); // ok
   @single["hello"] = 1;
@@ -471,7 +471,7 @@ Use this instead of `has_key` and a map access to avoid an additional map lookup
 Error if called with a map that has no keys (aka scalar map).
 
 ```bpftrace
-kprobe:dummy {
+BEGIN {
   @map[2] = (1, "hello");
   let $val;
   if (find(@map, 2, $val)) {
@@ -550,7 +550,7 @@ Otherwise return `false`.
 Error if called with a map that has no keys (aka scalar map).
 
 ```bpftrace
-kprobe:dummy {
+BEGIN {
   @associative[1,2] = 1;
   if (!has_key(@associative, (1,3))) { // ok
     print(("bye"));
@@ -803,7 +803,7 @@ The `ksym_t` type can be printed with the `%s` format specifier.
 ```bpftrace
 kprobe:do_nanosleep
 {
-  printf("%s\n", ksym(reg("ip")));
+  printf("%s\n", ksym(reg("pc")));
 }
 // Prints: do_nanosleep
 ```
@@ -1169,7 +1169,7 @@ Scaling values before storing them can result in rounding errors.
 Consider the following program:
 
 ```bpftrace
-kprobe:f {
+kprobe:find_ge_pid {
   @[func] += arg0 / 10;
 }
 ```
@@ -1259,7 +1259,7 @@ tracepoint:kmem:kmalloc {
 Colors are supported too, using standard terminal escape sequences:
 
 ```bpftrace
-print("\033[31mRed\t\033[33mYellow\033[0m\n")
+BEGIN { printf("\033[31mRed\t\033[33mYellow\033[0m\n"); }
 ```
 
 
@@ -1958,7 +1958,7 @@ If ASLR is enabled, user space symbolication only works when the process is runn
 ```bpftrace
 uprobe:/bin/bash:readline
 {
-  printf("%s\n", usym(reg("ip")));
+  printf("%s\n", usym(reg("pc")));
 }
 // Prints: readline
 ```
@@ -2033,7 +2033,7 @@ Calculates the running average of values passed to the function.
 ```bpftrace
 interval:s:1 {
   @x++;
-  @y = avg(@x);
+  @y = avg((int64)@x);
   print(@x);
   print(@y);
 }
@@ -2174,9 +2174,11 @@ int x = std::max(3, 33);  // x contains 33
 
 In bpftrace:
 ```bpftrace
-@x = max(3);
-@x = max(33);
-assert(@x == 33, "Invalid maximum!");
+BEGIN {
+  @x = max(3);
+  @x = max(33);
+  assert(@x == 33, "Invalid maximum!");
+}
 ```
 
 Also note that bpftrace takes care to handle the unset case. In other words,
@@ -2217,6 +2219,10 @@ kprobe:vfs_read {
 Individual fields of a `stats_t` map can also be accessed synchronously using `.count`, `.total`, and `.avg`:
 
 ```bpftrace
+kprobe:vfs_read {
+  @bytes[comm] = stats(arg2);
+}
+
 interval:s:1 {
   printf("Count: %d, Total: %d, Avg: %d\n", @bytes["bash"].count, @bytes["bash"].total, @bytes["bash"].avg);
 }
@@ -2282,10 +2288,12 @@ Create a time series that tracks an integer value. `tseries` records up to
 Use duration suffixes to improve readability:
 
 ```bpftrace
-@a = tseries(1, 100ns, 5); // 100 nanoseconds
-@b = tseries(1, 100us, 5); // 100 microseconds
-@c = tseries(1, 100ms, 5); // 100 milliseconds
-@d = tseries(1, 1s, 5);    // 1 second
+BEGIN {
+  @a = tseries(1, 100ns, 5); // 100 nanoseconds
+  @b = tseries(1, 100us, 5); // 100 microseconds
+  @c = tseries(1, 100ms, 5); // 100 milliseconds
+  @d = tseries(1, 1s, 5);    // 1 second
+}
 ```
 
 #### Aggregation Functions
