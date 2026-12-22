@@ -114,7 +114,7 @@ file(MAKE_DIRECTORY
 # Create a stripped binary with a separate .debug file, placed in a subdir; used to verify
 # searching and parsing of external debuginfo via --debuginfo option.
 add_custom_command(
-  OUTPUT 
+  OUTPUT
     ${CMAKE_CURRENT_BINARY_DIR}/uprobe_test-stripped
     ${EXTERNAL_DEBUG_DIR}/uprobe_test-stripped.debug
   COMMAND ${LLVM_OBJCOPY} --only-keep-debug $<TARGET_FILE:uprobe_test> ${EXTERNAL_DEBUG_DIR}/uprobe_test-stripped.debug
@@ -128,7 +128,7 @@ list(APPEND testprogtargets
 # Second stripped binary (distinct build-id), with its .debug placed in the standard ./.debug/ subdir;
 # used to verify default build-id-based lookup.
 add_custom_command(
-  OUTPUT 
+  OUTPUT
     ${CMAKE_CURRENT_BINARY_DIR}/uprobe_separate_debug-stripped
     ${CMAKE_CURRENT_BINARY_DIR}/.debug/uprobe_separate_debug-stripped.debug
   COMMAND ${LLVM_OBJCOPY} --only-keep-debug $<TARGET_FILE:uprobe_separate_debug> ${CMAKE_CURRENT_BINARY_DIR}/.debug/uprobe_separate_debug-stripped.debug
@@ -155,11 +155,11 @@ list(APPEND testprogtargets ${EXTERNAL_DEBUG_DIR}/dwo/uprobe_test-split)
 # Build a binary with split debuginfo and bundle the .dwo files into a DWARF Package (.dwp)
 # archive; to verify parsing of the packaged format.
 #
-# Disable llvm-dwp tests on s390 and with LLVM versions earlier than 23,
+# Disable llvm-dwp tests on s390 and with LLVM versions earlier than 24,
 # due to failures when using the -gsplit-dwarf flag. The issue is caused
 # by an endianness bug in llvm-dwp.
 # https://github.com/llvm/llvm-project/pull/203424
-if(NOT (CMAKE_SYSTEM_PROCESSOR MATCHES "s390x" AND LLVM_VERSION_MAJOR LESS 23))
+if(NOT (CMAKE_SYSTEM_PROCESSOR MATCHES "s390x" AND LLVM_VERSION_MAJOR LESS 24))
   find_program(LLVM_DWP llvm-dwp REQUIRED)
   add_custom_command(
     OUTPUT
