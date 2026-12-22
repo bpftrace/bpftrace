@@ -21,11 +21,8 @@ std::vector<std::string> get_wildcard_tokens(const std::string &input,
                                              bool &start_wildcard,
                                              bool &end_wildcard)
 {
-  if (input.empty())
-    return {};
-
-  start_wildcard = input[0] == '*';
-  end_wildcard = input[input.length() - 1] == '*';
+  start_wildcard = input.starts_with('*');
+  end_wildcard = input.ends_with('*');
 
   std::vector<std::string> tokens = split_string(input, '*');
   auto it = std::ranges::remove(tokens, "");
@@ -38,25 +35,25 @@ bool wildcard_match(std::string_view str,
                     bool start_wildcard,
                     bool end_wildcard)
 {
-  size_t next = 0;
-
-  if (!start_wildcard)
-    if (str.find(tokens[0], next) != next)
+  size_t i = 0;
+  if (!start_wildcard && !tokens.empty()) {
+    if (!str.starts_with(tokens.front()))
       return false;
-
-  for (const std::string &token : tokens) {
-    size_t found = str.find(token, next);
-    if (found == std::string::npos)
-      return false;
-
-    next = found + token.length();
+    str.remove_prefix(tokens.front().size());
+    ++i;
   }
 
-  if (!end_wildcard)
-    if (str.length() != next)
-      return false;
+  for (; i < tokens.size(); ++i) {
+    const auto &token = tokens[i];
+    if (i + 1 == tokens.size() && !end_wildcard)
+      return str.ends_with(token);
 
-  return true;
+    auto pos = str.find(token);
+    if (pos == std::string_view::npos)
+      return false;
+    str.remove_prefix(pos + token.size());
+  }
+  return end_wildcard || str.empty();
 }
 
 } // namespace bpftrace::util
