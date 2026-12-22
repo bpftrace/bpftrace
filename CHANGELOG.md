@@ -116,6 +116,8 @@ and this project adheres to
   - [#5468](https://github.com/bpftrace/bpftrace/pull/5468)
 - Trace fstatat calls in `statsnoop.bt`.
   - [#5494](https://github.com/bpftrace/bpftrace/pull/5494)
+- Report the number of pages written in each batch in `writeback.bt`.
+  - [#5521](https://github.com/bpftrace/bpftrace/pull/5521)
 - gethostlatency.bt: gethostbyaddr: Add IPv6 support, fix IP address printing
   - [#5414](https://github.com/bpftrace/bpftrace/pull/5414)
 - Fix destination port reporting on big endian hosts in the TCP tools.
