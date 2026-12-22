@@ -110,6 +110,8 @@ and this project adheres to
   - [#5512](https://github.com/bpftrace/bpftrace/pull/5512)
 - Report calls to `kill(0, sig)` in `killsnoop.bt`.
   - [#5493](https://github.com/bpftrace/bpftrace/pull/5493)
+- Show elapsed time for absolute sleeps in `naptime.bt`.
+  - [#5513](https://github.com/bpftrace/bpftrace/pull/5513)
 - Report the latency histograms in `biostacks.bt` in microseconds.
   - [#5499](https://github.com/bpftrace/bpftrace/pull/5499)
 - Skip empty intervals in the output of `swapin.bt`.

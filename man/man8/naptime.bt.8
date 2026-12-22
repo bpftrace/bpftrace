@@ -37,7 +37,8 @@ COMM
 The sleeping process name.
 .TP
 SECONDS
-The requested duration of the sleep.
+The requested duration for relative sleeps. For an absolute deadline, this
+is the elapsed time spent in the system call.
 .SH OVERHEAD
 nanosleep(2) calls are expected to be low frequency (<< 100/s), so the overhead
 of this tool is expected to be negligible.
