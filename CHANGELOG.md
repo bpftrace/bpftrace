@@ -118,6 +118,8 @@ and this project adheres to
   - [#5494](https://github.com/bpftrace/bpftrace/pull/5494)
 - gethostlatency.bt: gethostbyaddr: Add IPv6 support, fix IP address printing
   - [#5414](https://github.com/bpftrace/bpftrace/pull/5414)
+- Preserve paths relative to a directory descriptor in `opensnoop.bt`.
+  - [#5517](https://github.com/bpftrace/bpftrace/pull/5517)
 - Fix destination port reporting on big endian hosts in the TCP tools.
   - [#5488](https://github.com/bpftrace/bpftrace/pull/5488)
 
