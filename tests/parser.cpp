@@ -116,6 +116,29 @@ void test_macro_parse_failure(const std::string &input,
   test_macro_parse_failure(bpftrace, input, expected_error);
 }
 
+void test_format(const std::string &input, const std::string &output)
+{
+  BPFtrace bpftrace;
+  ast::ASTContext ast("stdin", input);
+  auto ok = ast::PassManager()
+                .put(ast)
+                .put(bpftrace)
+                .put(get_mock_function_info())
+                .add(CreateParsePass())
+                .add(ast::CreateParseAttachpointsPass())
+                .run();
+  ASSERT_TRUE(bool(ok));
+
+  std::ostringstream out;
+  ast.diagnostics().emit(out);
+  ASSERT_TRUE(ast.diagnostics().ok()) << out.str();
+
+  std::stringstream ss;
+  ast::Printer printer(ast, ss);
+  printer.visit(ast.root);
+  EXPECT_EQ(ss.str(), output);
+}
+
 template <typename MatcherT>
 void test(BPFtrace &bpftrace,
           const std::string &input,
@@ -365,7 +388,6 @@ TEST(Parser, shebang)
 
 TEST(Parser, comments_preserved)
 {
-  BPFtrace bpftrace;
   const std::string input = R"(#!/usr/bin/env bpftrace
 
 // top level comment
@@ -392,24 +414,160 @@ begin
 }
 )";
 
-  ast::ASTContext ast("stdin", input);
-  auto ok = ast::PassManager()
-                .put(ast)
-                .put(bpftrace)
-                .put(get_mock_function_info())
-                .add(CreateParsePass())
-                .add(ast::CreateParseAttachpointsPass())
-                .run();
-  ASSERT_TRUE(bool(ok));
+  test_format(input, output);
+}
 
-  std::ostringstream out;
-  ast.diagnostics().emit(out);
-  ASSERT_TRUE(ast.diagnostics().ok()) << out.str();
+TEST(Parser, block_comments_preserved)
+{
+  const std::string input = R"(#!/usr/bin/env bpftrace
+/************************************
+ * Block comment with multiple stars.
+ ************************************/
+begin
+{
+  /**
+   * inside block comment with lines and stars.
+   * another comment *****/
+  print(1);
+}
+)";
 
-  std::stringstream ss;
-  ast::Printer printer(ast, ss);
-  printer.visit(ast.root);
-  EXPECT_EQ(ss.str(), output);
+  const std::string output = R"(#!/usr/bin/env bpftrace
+// Block comment with multiple stars.
+begin
+{
+  // inside block comment with lines and stars.
+  // another comment
+  print(1);
+}
+)";
+
+  test_format(input, output);
+}
+
+TEST(Parser, block_comments_leading_stars)
+{
+  test_format(
+      R"(/********* comment text
+**** another comment line
+****/
+begin
+{
+  print(1);
+}
+)",
+      R"(// comment text
+// another comment line
+begin
+{
+  print(1);
+}
+)");
+
+  test_format(
+      R"(/*
+* aaa
+*text
+***text
+*** bbb
+****/
+begin
+{
+  print(1);
+}
+)",
+      R"(// aaa
+// text
+// text
+// bbb
+begin
+{
+  print(1);
+}
+)");
+
+  test_format(
+      R"(/*
+* Comment here
+* last line not skipped */
+begin
+{
+  print(1);
+}
+)",
+      R"(// Comment here
+// last line not skipped
+begin
+{
+  print(1);
+}
+)");
+
+  test_format(
+      R"(/*
+* The line below should not be removed
+* */
+begin
+{
+  print(1);
+}
+)",
+      R"(// The line below should not be removed
+//
+begin
+{
+  print(1);
+}
+)");
+}
+
+TEST(Parser, block_comments_stars_in_text)
+{
+  const std::string input = R"(/* *** a *** b ***
+* **** c
+**/
+begin
+{
+  print(1);
+}
+)";
+  const std::string output = R"(// *** a *** b ***
+// **** c
+begin
+{
+  print(1);
+}
+)";
+  test_format(input, output);
+}
+
+TEST(Parser, block_comments_empty)
+{
+  test_format(
+      R"(/****/
+begin
+{
+  print(1);
+}
+)",
+      R"(begin
+{
+  print(1);
+}
+)");
+
+  test_format(
+      R"(/**/
+begin
+{
+  print(1);
+}
+)",
+      R"(begin
+{
+  print(1);
+}
+)");
 }
 
 TEST(Parser, map_assign)
