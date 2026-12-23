@@ -3965,6 +3965,30 @@ TEST(Parser, if_block_unary_condition)
                                   "printf", { String("zero pid\n") })) })) })));
 }
 
+TEST(Parser, if_block_binary_condition)
+{
+  test(R"(kprobe:f { if pid > 10000 { printf("high pid\n"); } })",
+       Program().WithProbe(
+           Probe({ "kprobe:f" },
+                 { ExprStatement(
+                     If(Binop(Operator::GT, Builtin("pid"), Integer(10000)),
+                        { ExprStatement(
+                            Call("printf", { String("high pid\n") })) })) })));
+}
+
+TEST(Parser, if_block_logical_condition)
+{
+  test(
+      R"(kprobe:f { if pid > 1000 && tid > 5 { printf("matched\n"); } })",
+      Program().WithProbe(Probe(
+          { "kprobe:f" },
+          { ExprStatement(If(
+              Binop(Operator::LAND,
+                    Binop(Operator::GT, Builtin("pid"), Integer(1000)),
+                    Binop(Operator::GT, Builtin("tid"), Integer(5))),
+              { ExprStatement(Call("printf", { String("matched\n") })) })) })));
+}
+
 TEST(Parser, for_loop_unary_condition)
 {
   test("kprobe:f { for $i : 0..10 { print($i); } }",
