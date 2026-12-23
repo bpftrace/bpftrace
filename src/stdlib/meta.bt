@@ -42,6 +42,7 @@ macro is_unsigned_integer(expr)
 //
 // When no message is supplied, the condition's source text is included in the error.
 //
+// <!-- doctest: expect-fail -->
 // ```bpftrace
 // BEGIN { static_assert(1 == 2) }
 // /*

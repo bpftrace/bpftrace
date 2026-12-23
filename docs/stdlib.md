@@ -58,6 +58,8 @@ Terminates the script with an error code if a condition is false.
 When no message is supplied, the condition's original source text is used
 as the message. The condition is evaluated once.
 
+<!-- Test disabled: requires a traceable gro_receive_skb fentry probe. -->
+<!-- doctest: skip -->
 ```bpftrace
 fentry:vmlinux:gro_receive_skb { assert(args.skb.len < 128) }
 /*
@@ -197,6 +199,8 @@ Returns the cgroup v2 ID for a cgroup path.
 
 **compile time**
 
+<!-- Test disabled: requires /sys/fs/cgroup/system.slice. -->
+<!-- doctest: skip -->
 ```bpftrace
 BEGIN {
   print(cgroupid("/sys/fs/cgroup/system.slice"));
@@ -326,6 +330,8 @@ If deletion fails (e.g. the key doesn’t exist) the function returns false (0).
 If the return value of `delete` isn't used, you will get a compile-time warning, whether or not the deletion succeeds.
 Use `_ = delete(...)` to discard it without a warning.
 
+<!-- Test disabled: fragment without an enclosing probe. -->
+<!-- doctest: skip -->
 ```bpftrace
 @a[1] = 1;
 
@@ -343,6 +349,7 @@ _ = delete(@a, 2); // no warning (return value is explicitly discarded)
 The, now deprecated, API (supported in version &lt;= 0.21.x) of passing map arguments with the key is still supported:
 e.g. `delete(@mymap[3, "hello"]);`.
 
+<!-- doctest: expect-fail -->
 ```bpftrace
 BEGIN {
   @scalar = 1;
@@ -453,6 +460,7 @@ Reports a compile-time error and halts compilation when reached.
 
 `fail()` formats and prints data (similar to [`printf`](#printf)) as an error message with the source location but, as opposed to [`errorf`](#errorf), is treated like a static assert and halts compilation if it is visited. All args have to be literals since they are evaluated at compile time.
 
+<!-- doctest: expect-fail -->
 ```bpftrace
 BEGIN { if ($1 < 2) { fail("Expected the first positional param to be greater than 1. Got %d", $1); } }
 ```
@@ -549,6 +557,7 @@ Return `true` if the key exists in this map.
 Otherwise return `false`.
 Error if called with a map that has no keys (aka scalar map).
 
+<!-- doctest: expect-fail -->
 ```bpftrace
 BEGIN {
   @associative[1,2] = 1;
@@ -594,6 +603,8 @@ using the `ERR_PTR` macro. These are pointer values in the range
 
 This is equivalent to the kernel's `IS_ERR()` macro.
 
+<!-- Test disabled: requires a traceable do_filp_open fexit probe. -->
+<!-- doctest: skip -->
 ```bpftrace
 fexit:do_filp_open {
   if (is_err(retval)) {
@@ -689,6 +700,8 @@ to the first match in `/proc/kallsyms`, which means that the kernel image
 takes precedence over modules. To pick a specific module, qualify the name
 with it, where `vmlinux` refers to the kernel image itself:
 
+<!-- Test disabled: requires the nf_conntrack module. -->
+<!-- doctest: skip -->
 ```bpftrace
 begin {
   $max = *(uint32 *)kaddr("nf_conntrack:nf_conntrack_max");
@@ -903,6 +916,8 @@ Returns a timestamp in nanoseconds, as given by the requested kernel clock.
 Defaults to `boot` if no clock is explicitly requested.
 
 
+<!-- Test disabled: requires bpf_ktime_get_tai_ns support. -->
+<!-- doctest: skip -->
 ```bpftrace
 interval:s:1 {
   $sw_tai1 = nsecs(sw_tai);
@@ -988,6 +1003,8 @@ This utilizes the BPF helper `bpf_override_return`.
 
 When using `override` the probed function will not be executed and instead `rc` will be returned.
 
+<!-- Test disabled: requires x86-64 and bpf_override_return support. -->
+<!-- doctest: unsafe,skip -->
 ```bpftrace
 kprobe:__x64_sys_getuid
 /comm == "id"/ {
@@ -1168,6 +1185,8 @@ The `div` argument scales the values prior to printing them.
 Scaling values before storing them can result in rounding errors.
 Consider the following program:
 
+<!-- Test disabled: uses placeholder kernel function f. -->
+<!-- doctest: skip -->
 ```bpftrace
 kprobe:find_ge_pid {
   @[func] += arg0 / 10;
@@ -1367,6 +1386,7 @@ Send a signal to the process being traced (any thread).
 Use `signal_thread` to send to the thread being traced.
 The signal can either be identified by name, e.g. `SIGSTOP` or by ID, e.g. `19` as found in `kill -l`.
 
+<!-- doctest: unsafe -->
 ```bpftrace
 kprobe:__x64_sys_execve
 /comm == "bash"/ {
@@ -1448,6 +1468,8 @@ Environment variable `BPFTRACE_PERF_RB_PAGES` should be increased in order to ca
 
 Usage (save as `dump.bt`):
 
+<!-- Test disabled: requires traceable napi_gro_receive and dev_queue_xmit fentry probes. -->
+<!-- doctest: skip -->
 ```bpftrace
 fentry:napi_gro_receive {
   $ret = skboutput("receive.pcap", args.skb, args.skb.len, 0);
@@ -1539,6 +1561,7 @@ Assert something is true or fail the build.
 
 When no message is supplied, the condition's source text is included in the error.
 
+<!-- doctest: expect-fail -->
 ```bpftrace
 BEGIN { static_assert(1 == 2) }
 /*
@@ -1693,6 +1716,7 @@ Runs a command in a child process and prints its output.
 `system` lets bpftrace run the specified command (`fork` and `exec`) until it completes and print its stdout.
 The `command` is run with the same privileges as bpftrace and it blocks execution of the processing threads which can lead to missed events and delays processing of async events.
 
+<!-- doctest: unsafe -->
 ```bpftrace
 interval:s:1 {
   time("%H:%M:%S: ");
@@ -1734,6 +1758,7 @@ Note how the async `time` and `printf` first print every second until the `inter
 
 `system` supports the same format string and arguments that `printf` does.
 
+<!-- doctest: unsafe -->
 ```bpftrace
 tracepoint:syscalls:sys_enter_execve {
   system("/bin/grep %s /proc/%d/status", "VmSwap", pid);
@@ -1997,6 +2022,7 @@ Returns `true` on success, or `false` on failure.
 Only use on user-space memory addresses belonging to the current task.
 The kernel will print a warning to dmesg when this helper is used.
 
+<!-- doctest: unsafe -->
 ```bpftrace
 tracepoint:syscalls:sys_enter_openat
 /comm == "myapp"/ {
