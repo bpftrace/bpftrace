@@ -1502,6 +1502,28 @@ rawtracepoint { 1 }
 )");
 }
 
+TEST(Parser, lsm_probe)
+{
+  test("lsm:file_open { 1 }",
+       Program().WithProbe(
+           Probe({ "lsm:file_open" }, { ExprStatement(Integer(1)) })));
+  test("lsm:file_* { 1 }",
+       Program().WithProbe(
+           Probe({ "lsm:file_*" }, { ExprStatement(Integer(1)) })));
+
+  test_parse_failure("lsm { 1 }", R"(
+stdin:1:1-4: ERROR: lsm probe type requires 1 arguments, found 0
+lsm { 1 }
+~~~
+)");
+
+  test_parse_failure("lsm:vmlinux:file_open { 1 }", R"(
+stdin:1:1-22: ERROR: lsm probe type requires 1 arguments, found 2
+lsm:vmlinux:file_open { 1 }
+~~~~~~~~~~~~~~~~~~~~~
+)");
+}
+
 TEST(Parser, profile_probe)
 {
   test("profile:ms:997 { 1 }",

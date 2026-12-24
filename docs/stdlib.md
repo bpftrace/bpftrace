@@ -1022,6 +1022,7 @@ the path will be clamped by `size` otherwise `BPFTRACE_MAX_STRLEN` is used.
 If `size` is smaller than the resolved path, the resulting string will be truncated at the front rather than at the end.
 
 This function can only be used by functions that are allowed to, these functions are contained in the `btf_allowlist_d_path` set in the kernel.
+In `lsm` probes it can only be used with hooks the kernel considers sleepable (e.g. `file_open`).
 
 
 ### pcomm

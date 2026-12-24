@@ -157,6 +157,7 @@ class Runner(object):
         bpffeature["kprobe_multi"] = output.find("kprobe_multi: yes") != -1
         bpffeature["kprobe_session"] = output.find("kprobe_session: yes") != -1
         bpffeature["uprobe_multi"] = output.find("uprobe_multi: yes") != -1
+        bpffeature["lsm"] = output.find("lsm: yes") != -1
         bpffeature["aot"] = cmake_vars.LIBBCC_BPF_CONTAINS_RUNTIME
         bpffeature["skboutput"] = output.find("skboutput: yes") != -1
         bpffeature["get_tai_ns"] = output.find("get_tai_ns: yes") != -1

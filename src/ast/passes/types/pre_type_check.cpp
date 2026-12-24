@@ -434,7 +434,7 @@ void BuiltinPreCheck::visit(Builtin &builtin)
     ProbeType type = probe_->get_probetype();
     if (type == ProbeType::fentry || type == ProbeType::fexit ||
         type == ProbeType::uprobe || type == ProbeType::rawtracepoint ||
-        type == ProbeType::tracepoint) {
+        type == ProbeType::tracepoint || type == ProbeType::lsm) {
       if ((type == ProbeType::fentry || type == ProbeType::fexit) &&
           probe_->attach_points[0]->target == "bpf") {
         builtin.addError() << "The args builtin cannot be used for "
@@ -445,7 +445,7 @@ void BuiltinPreCheck::visit(Builtin &builtin)
 
     builtin.addError()
         << "The args builtin can only be used with "
-           "tracepoint, rawtracepoint, fentry/fexit, and uprobe probes ("
+           "tracepoint, rawtracepoint, fentry/fexit, lsm, and uprobe probes ("
         << type << " used here)";
   }
 }
@@ -716,9 +716,9 @@ void CallPreCheck::visit(Call &call)
 
     ProbeType type = probe_->get_probetype();
     if (type != ProbeType::fentry && type != ProbeType::fexit &&
-        type != ProbeType::iter) {
+        type != ProbeType::iter && type != ProbeType::lsm) {
       call.addError() << "The path function can only be used with "
-                      << "'fentry', 'fexit', 'iter' probes";
+                      << "'fentry', 'fexit', 'iter', 'lsm' probes";
     }
   } else if (call.func == "strncmp") {
     if (!call.vargs.at(2).is<Integer>()) {

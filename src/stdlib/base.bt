@@ -899,6 +899,7 @@ macro write_user(dst, src, len)
 // If `size` is smaller than the resolved path, the resulting string will be truncated at the front rather than at the end.
 //
 // This function can only be used by functions that are allowed to, these functions are contained in the `btf_allowlist_d_path` set in the kernel.
+// In `lsm` probes it can only be used with hooks the kernel considers sleepable (e.g. `file_open`).
 
 // :summary Returns the address of a per-CPU kernel symbol.
 // :function percpu_kaddr
@@ -1386,7 +1387,8 @@ macro signal_thread(expr)
 macro socket_cookie(sk)
 {
   if comptime (probetype != "fentry" && probetype != "fexit" &&
-               probetype != "iter" && probetype != "rawtracepoint") {
+               probetype != "iter" && probetype != "rawtracepoint" &&
+               probetype != "lsm") {
     fail("socket_cookie() can not be used with \"%s\" probes", probetype);
   } else {
     helper::bpf_get_socket_cookie(sk)

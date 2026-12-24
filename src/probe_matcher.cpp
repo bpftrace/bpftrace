@@ -231,6 +231,18 @@ std::set<std::string> ProbeMatcher::get_matches_for_probetype(
       symbol_stream = std::make_unique<std::istringstream>(ret);
       break;
     }
+    case ProbeType::lsm: {
+      if (!bpftrace_->has_btf_data()) {
+        break;
+      }
+
+      std::string ret;
+      for (const auto& hook : bpftrace_->btf_->get_all_lsm_hooks()) {
+        ret += hook + "\n";
+      }
+      symbol_stream = std::make_unique<std::istringstream>(ret);
+      break;
+    }
     case ProbeType::interval:
     case ProbeType::profile: {
       std::string ret;
@@ -474,6 +486,8 @@ FuncParamLists ProbeMatcher::get_params_for_matches(
       return bpftrace_->btf_->get_params(matches);
     case ProbeType::rawtracepoint:
       return bpftrace_->btf_->get_rawtracepoint_params(matches);
+    case ProbeType::lsm:
+      return bpftrace_->btf_->get_lsm_params(matches);
     case ProbeType::iter:
       return get_iters_params(matches);
     case ProbeType::uprobe:
@@ -803,7 +817,8 @@ std::set<std::string> ProbeMatcher::get_matches_for_ap(
       search_input = attach_point.target + ":" + attach_point.func;
       break;
     }
-    case ProbeType::iter: {
+    case ProbeType::iter:
+    case ProbeType::lsm: {
       search_input = attach_point.func;
       break;
     }

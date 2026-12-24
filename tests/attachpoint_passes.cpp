@@ -459,6 +459,35 @@ TEST_F(attachpoint_checker_btf, rawtracepoint)
   test("rawtracepoint:vmlinux:event_rt { arg0 }");
 }
 
+TEST_F(attachpoint_checker_btf, lsm)
+{
+  test("lsm:file_open { 1 }");
+  test("lsm:file_* { 1 }");
+  test("lsm:* { 1 }");
+
+  test_error("lsm:nonexistent { 1 }", R"(
+ERROR: 'nonexistent' is not an attachable lsm hook
+lsm:nonexistent { 1 }
+~~~~~~~~~~~~~~~
+HINT: Use 'bpftrace -l "lsm:*"' to list available hooks
+)");
+
+  test_error("lsm:vm_enough_memory { 1 }",
+             R"(ERROR: 'vm_enough_memory' is not an attachable lsm hook)");
+
+  test_error("lsm:func_proto { 1 }",
+             R"(ERROR: 'func_proto' is not an attachable lsm hook)");
+
+  auto bpftrace = get_mock_bpftrace();
+  bpftrace->feature_ = std::make_unique<MockBPFfeature>(false);
+  test(*bpftrace, "lsm:file_open { 1 }", R"(
+ERROR: lsm probes require the BPF LSM to be enabled
+lsm:file_open { 1 }
+~~~~~~~~~~~~~
+HINT: Make sure "bpf" is in /sys/kernel/security/lsm. It can be enabled with the "lsm=" kernel boot parameter.
+)");
+}
+
 TEST(attachpoint_checker, watchpoint_invalid_modes)
 {
   if (arch::Host::Machine != arch::ARM64 &&

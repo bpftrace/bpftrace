@@ -88,6 +88,7 @@ private:
   void check_helper(Call &call);
   void check_kernel_symbol(const std::string &name, const Call &call);
   bool check_string_size(Node &node, const SizedType &ty);
+  void check_lsm_return(Jump &jump, const Expression &ret);
 
   bool check_arg(Call &call,
                  Type type,
@@ -595,9 +596,9 @@ void TypeChecker::check_helper(Call &call)
   }
   for (AttachPoint *ap : probe_->attach_points) {
     bpf_prog_type prog_type = progtype(probetype(ap->provider));
-    // Helper availability for tracing programs depends on the attach target,
-    // so leave these to the verifier.
-    if (prog_type == BPF_PROG_TYPE_TRACING) {
+    // Helper availability for tracing and LSM programs depends on the attach
+    // target, so leave these to the verifier.
+    if (prog_type == BPF_PROG_TYPE_TRACING || prog_type == BPF_PROG_TYPE_LSM) {
       continue;
     }
     if (!bpftrace_.feature_->helper_allowed(*func_id, prog_type)) {
@@ -930,9 +931,61 @@ void TypeChecker::visit(Jump &jump)
         if (!ty.IsIntegerTy()) {
           jump.addError() << "Probe return values can only be integers. Found "
                           << ty;
+        } else if (probe_->get_probetype() == ProbeType::lsm) {
+          check_lsm_return(jump, *jump.return_value);
         }
       }
     }
+  }
+}
+
+void TypeChecker::check_lsm_return(Jump &jump, const Expression &ret)
+{
+  constexpr int64_t max_errno = 4095;
+
+  const Expression *value = &ret;
+  while (auto *cast = value->as<Cast>()) {
+    value = &cast->expr;
+  }
+
+  std::optional<int64_t> literal;
+  if (auto *integer = value->as<Integer>()) {
+    literal = static_cast<int64_t>(integer->value);
+  } else if (auto *neg = value->as<NegativeInteger>()) {
+    literal = neg->value;
+  }
+
+  const std::string &hook = probe_->attach_points.front()->func;
+  switch (bpftrace_.btf_->get_lsm_hook_return(hook)) {
+    case LsmHookReturn::none:
+      jump.addError() << "lsm hook '" << hook
+                      << "' returns void so it can't return a value";
+      return;
+    case LsmHookReturn::boolean:
+      if (literal && *literal != 0 && *literal != 1) {
+        jump.addError() << "lsm hook '" << hook << "' can only return 0 or 1";
+        return;
+      }
+      break;
+    case LsmHookReturn::errno_value:
+      if (literal && (*literal > 0 || *literal < -max_errno)) {
+        jump.addError() << "lsm hook '" << hook
+                        << "' can only return 0 or a negative errno (min: -"
+                        << max_errno << ")";
+        return;
+      }
+      break;
+  }
+
+  if (literal && *literal == 0) {
+    return;
+  }
+
+  if (bpftrace_.safe_mode_) {
+    auto &err = jump.addError();
+    err << "Returning a non-zero value from an lsm probe can change the "
+           "outcome of the security check";
+    err.addHint() << "To do this you need the --unsafe flag";
   }
 }
 

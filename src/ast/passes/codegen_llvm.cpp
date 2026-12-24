@@ -2812,7 +2812,8 @@ ScopedExpr CodegenLLVM::visit(FieldAccess &acc)
   if (type.is_funcarg) {
     auto probe_type = probetype(current_attach_point_->provider);
     if (probe_type == ProbeType::fentry || probe_type == ProbeType::fexit ||
-        probe_type == ProbeType::rawtracepoint) {
+        probe_type == ProbeType::rawtracepoint ||
+        probe_type == ProbeType::lsm) {
       return ScopedExpr(
           b_.CreateKFuncArg(ctx_, type_map_.type(&acc), acc.field),
           std::move(scoped_arg));
@@ -3609,6 +3610,7 @@ int CodegenLLVM::getReturnValueForProbe(ProbeType probe_type)
     case ProbeType::fexit:
     case ProbeType::iter:
     case ProbeType::rawtracepoint:
+    case ProbeType::lsm:
       return 0;
   }
   LOG(BUG) << "Unknown probetype";

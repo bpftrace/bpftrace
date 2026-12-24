@@ -80,7 +80,7 @@ This refers to traced function and tracepoint arguments.
 There are two ways to access these arguments and the way you choose depends on the [probe type](#probes).
 
 - For `uprobe`, `kprobe`, and `usdt` use the `argN` format.
-- For `rawtracepoint`, `tracepoint`, `fentry`, `fexit`, and `uprobe` (with DWARF) use the `args` format.
+- For `rawtracepoint`, `tracepoint`, `fentry`, `fexit`, `lsm`, and `uprobe` (with DWARF) use the `args` format.
 
 ### argN
 
@@ -1105,6 +1105,7 @@ Most providers also support a short name which can be used instead of the full n
 | [`iter`](#iterator) | `it` | Iterators tracing |
 | [`fentry/fexit`](#fentry-and-fexit) | `f`/`fr` | Kernel functions tracing with BTF support |
 | [`kprobe/kretprobe`](#kprobe-and-kretprobe) | `k`/`kr` | Kernel function start/return |
+| [`lsm`](#lsm) | - | Linux Security Module hooks |
 | [`profile`](#profile) | `p` | Timed sampling |
 | [`rawtracepoint`](#rawtracepoint) | `rt` | Kernel static tracepoints with raw arguments |
 | [`software`](#software) | `s` | Kernel software events |
@@ -1572,6 +1573,41 @@ This is experimental and may not list every attachable line.
 # bpftrace -l 'kprobe:vfs_read@'
 kprobe@fs/read_write.c:551
 ```
+
+### lsm
+
+**variants**
+
+* `lsm:hook`
+
+These are BPF LSM (Linux Security Module) hooks.
+The probe fires whenever the kernel performs the security check named by `hook`, e.g. `file_open` or `bprm_check_security`.
+However, **DO NOT** use bpftrace to implement any kind of security policy on your system; this is a bad idea.
+These are for observability and testing/prototyping only.
+
+Note: The BPF LSM must be enabled: `bpf` needs to be listed in `/sys/kernel/security/lsm`, which can be configured with the `lsm=` kernel boot parameter.
+
+Hook arguments are available in the `args` struct (derived from kernel BTF) and can be inspected by doing verbose listing (see [Listing Probes](../man/adoc/bpftrace.adoc#listing-probes)).
+
+```bpftrace
+lsm:file_open {
+  printf("%s opened %s\n", comm, path(args.file->f_path));
+}
+```
+
+The value an `lsm` probe returns is its decision for the security check: `0` (or no return value) doesn't override the decision.
+Returning any other value can deny the operation.
+Returning a value other than 0 is very risky if you don't know what you're doing and can break your whole system therefore it requires the `--unsafe` flag.
+
+```bpftrace
+lsm:bprm_check_security / comm == "untrusted" / {
+  return -1; // -EPERM
+}
+```
+
+For most hooks the return values must be `0` or between `-4095` and `-1`.
+A few hooks are boolean: they can only return `0` or `1`.
+And a few hooks that are `void` can't change the security decision, so probes attached to them can't return a value.
 
 ### profile
 

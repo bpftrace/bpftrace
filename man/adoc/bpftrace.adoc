@@ -210,6 +210,8 @@ This flag allows their use.
 In addition, it makes kprobe/kretprobe checks less restrictive.
 It can be used to probe functions that bpftrace reports as not traceable, but are supported if the kernel is configured to allow probing notrace functions.
 
+It also allows `lsm` probes to return non-zero values, which can deny the operation being checked.
+
 === *--usdt-file-activation*
 
 Activate usdt semaphores based on file path.

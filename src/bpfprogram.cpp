@@ -38,6 +38,8 @@ void BpfProgram::set_expected_attach_type(const Probe &probe,
     attach_type = BPF_TRACE_ITER;
   else if (probe.type == ProbeType::rawtracepoint)
     attach_type = BPF_TRACE_RAW_TP;
+  else if (probe.type == ProbeType::lsm)
+    attach_type = BPF_LSM_MAC;
 
   // We want to avoid kprobe_multi when a module is specified
   // because the BPF_TRACE_KPROBE_MULTI link type does not
@@ -65,7 +67,8 @@ void BpfProgram::set_attach_target(const Probe &probe,
                                    const Config &config)
 {
   if (probe.type != ProbeType::fentry && probe.type != ProbeType::fexit &&
-      probe.type != ProbeType::iter && probe.type != ProbeType::rawtracepoint)
+      probe.type != ProbeType::iter && probe.type != ProbeType::rawtracepoint &&
+      probe.type != ProbeType::lsm)
     return;
 
   const std::string &mod = probe.path;
@@ -80,6 +83,8 @@ void BpfProgram::set_attach_target(const Probe &probe,
   } else if (probe.type == ProbeType::rawtracepoint) {
     btf_fun = "btf_trace_" + fun;
     btf_kind = BTF_KIND_TYPEDEF;
+  } else if (probe.type == ProbeType::lsm) {
+    btf_fun = std::string(LSM_BTF_PREFIX) + fun;
   } else {
     btf_fun = fun;
   }

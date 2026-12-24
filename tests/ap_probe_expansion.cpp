@@ -408,6 +408,29 @@ TEST(ap_probe_expansion_btf, rawtracepoint_wildcard_no_matches)
        true);
 }
 
+class ap_probe_expansion_lsm : public test_btf {};
+
+TEST_F(ap_probe_expansion_lsm, wildcard)
+{
+  test("lsm:file_* {}",
+       { "lsm:file_free_security", "lsm:file_open", "lsm:file_permission" },
+       {},
+       _,
+       true);
+}
+
+TEST_F(ap_probe_expansion_lsm, wildcard_skips_non_hooks)
+{
+  test("lsm:* {}",
+       { "lsm:file_free_security",
+         "lsm:file_open",
+         "lsm:file_permission",
+         "lsm:inode_xattr_skipcap" },
+       {},
+       _,
+       true);
+}
+
 TEST(ap_probe_expansion_btf, kprobe_session)
 {
   test("kprobe:func_* {} kretprobe:func_* {}",
