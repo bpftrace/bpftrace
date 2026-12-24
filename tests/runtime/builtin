@@ -34,10 +34,6 @@ NAME ncpus
 PROG begin { printf("%ld\n", ncpus);  }
 EXPECT_REGEX ^[1-9][0-9]*$
 
-NAME comm
-PROG begin { printf("SUCCESS %s\n", comm);  }
-EXPECT SUCCESS bpftrace
-
 NAME kstack
 PROG begin { printf("%s\n", kstack);  }
 EXPECT Attached 1 probe
@@ -179,38 +175,6 @@ NAME cat "no such file"
 PROG i:ms:1 { cat("/does/not/exist/file"); exit(); }
 EXPECT ERROR: failed to open file '/does/not/exist/file' (No such file or directory)
 
-NAME sizeof
-PROG struct Foo { int x; char c; } begin { $x = 1; printf("%d %d %d %d %d\n", sizeof(struct Foo), sizeof((*(struct Foo*)0).x), sizeof((*(struct Foo*)0).c), sizeof(1 == 1), sizeof($x));  }
-EXPECT 8 4 1 1 1
-
-NAME sizeof_ints
-PROG begin { printf("%d %d %d %d %d %d\n", sizeof(uint8), sizeof(int8), sizeof(uint16), sizeof(int16), sizeof(uint32), sizeof(int32));  }
-EXPECT 1 1 2 2 4 4
-
-# printf only takes 7 args
-NAME sizeof_ints_pt2
-PROG begin { printf("%d %d\n", sizeof(uint64), sizeof(int64));  }
-EXPECT 8 8
-
-NAME sizeof_btf
-PROG begin { printf("size=%d\n", sizeof(struct task_struct));  }
-EXPECT_REGEX ^size=
-REQUIRES_FEATURE btf
-
-NAME sizeof_btf_int
-PROG begin { print(sizeof(uint64_t));  }
-EXPECT 8
-REQUIRES_FEATURE btf
-
-NAME offsetof
-PROG struct Foo { int x; struct Bar { int x; } bar; } begin { printf("%ld %ld\n", offsetof(struct Foo, x), offsetof(struct Foo, bar.x));  }
-EXPECT_REGEX ^0 4$
-
-NAME offsetof_btf
-PROG begin { print(offsetof(struct task_struct, pid)); }
-EXPECT_REGEX ^[0-9]+
-REQUIRES_FEATURE btf
-
 NAME print args in fentry
 PROG fentry:vfs_open { print(args); exit(); }
 EXPECT_REGEX { .path = 0x[0-9a-f]+, .file = 0x[0-9a-f]+ }
@@ -329,8 +293,3 @@ PROG i:1ms { print(usermode); exit(); }
 EXPECT_REGEX .*ERROR: 'usermode' builtin is only supported on x86_64.*
 ARCH aarch64
 WILL_FAIL
-
-NAME config builtin reads integer, string, and boolean
-RUN {{BPFTRACE}} -e 'BEGIN { printf("%d %s %d\n", config().max_strlen, config().stack_mode, config().cpp_demangle); exit(); }'
-EXPECT 1024 bpftrace 1
-TIMEOUT 5

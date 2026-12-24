@@ -1,3 +1,5 @@
+#define _UNDERSCORE 314
+
 test:noop
 {}
 
@@ -215,6 +217,13 @@ test:unroll
     $a = $a + 1;
   }
   if ($a != 11) {
+    return 1;
+  }
+}
+
+test:defines_work
+{
+  if (_UNDERSCORE != 314) {
     return 1;
   }
 }
