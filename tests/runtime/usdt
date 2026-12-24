@@ -14,7 +14,8 @@ BEFORE ./testprogs/usdt_test
 NAME usdt probes - list probes by pid; usdt only
 RUN {{BPFTRACE}} -l 'usdt:*' -p {{BEFORE_PID}}
 EXPECT_REGEX ^usdt:.*/testprogs/usdt_test:tracetest:testprobe$
-BEFORE ./testprogs/usdt_test
+EXPECT_REGEX_NONE usdt_multiple_locations
+BEFORE env -i PATH=./testprogs ./testprogs/usdt_test
 
 NAME usdt probes - lists linked library probes by pid
 RUN {{BPFTRACE}} -l 'usdt:*' -p $(pidof usdt_lib)
