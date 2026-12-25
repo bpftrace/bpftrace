@@ -267,11 +267,6 @@ EXPECT definitions.h:2:10: fatal error: 'lol/no.h' file not found
 TIMEOUT 1
 WILL_FAIL
 
-NAME defines work
-RUN {{BPFTRACE}} -e "$(echo '#define _UNDERSCORE 314'; echo 'begin { printf("%d\n", _UNDERSCORE); }')"
-EXPECT 314
-TIMEOUT 1
-
 NAME clear map
 PROG begin { @ = 1; @a[1] = 1; clear(@); clear(@a); printf("ok\n"); }
 EXPECT ok

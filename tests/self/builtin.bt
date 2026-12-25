@@ -1,0 +1,126 @@
+struct Foo {
+  int x;
+  char c;
+};
+
+struct FooBar {
+  int x;
+  struct Bar {
+    int x;
+  } bar;
+};
+
+test:comm
+{
+  if (comm != "bpftrace") {
+    return 1;
+  }
+}
+
+test:sizeof
+{
+  $x = 1;
+
+  if (sizeof(struct Foo) != 8) {
+    return 1;
+  }
+
+  if (sizeof((*(struct Foo*)0).x) != 4) {
+    return 1;
+  }
+
+  if (sizeof((*(struct Foo*)0).c) != 1) {
+    return 1;
+  }
+
+  if (sizeof(1 == 1) != 1) {
+    return 1;
+  }
+
+  if (sizeof($x) != 1) {
+    return 1;
+  }
+}
+
+test:sizeof_ints
+{
+  if (sizeof(uint8) != 1) {
+    return 1;
+  }
+
+  if (sizeof(int8) != 1) {
+    return 1;
+  }
+
+  if (sizeof(uint16) != 2) {
+    return 1;
+  }
+
+  if (sizeof(int16) != 2) {
+    return 1;
+  }
+
+  if (sizeof(uint32) != 4) {
+    return 1;
+  }
+
+  if (sizeof(int32) != 4) {
+    return 1;
+  }
+
+  if (sizeof(uint64) != 8) {
+    return 1;
+  }
+
+  if (sizeof(int64) != 8) {
+    return 1;
+  }
+}
+
+test:sizeof_btf
+{
+  if (sizeof(struct list_head) != 16) {
+    return 1;
+  }
+}
+
+test:sizeof_btf_int
+{
+  if (sizeof(uint64_t) != 8) {
+    return 1;
+  }
+}
+
+test:offsetof
+{
+  if (offsetof(struct FooBar, x) != 0) {
+    return 1;
+  }
+
+  if (offsetof(struct FooBar, bar.x) != 4) {
+    return 1;
+  }
+}
+
+test:offsetof_btf
+{
+  if (offsetof(struct list_head, prev) != 8) {
+    return 1;
+  }
+}
+
+test:config_builtin_reads_integer_string_and_boolean
+{
+  if (config().max_strlen != 1024) {
+    return 1;
+  }
+
+  if (config().stack_mode != "bpftrace") {
+    return 1;
+  }
+
+  if (!config().cpp_demangle) {
+    return 1;
+  }
+}
+
