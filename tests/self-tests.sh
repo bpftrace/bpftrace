@@ -75,6 +75,7 @@ trap 'rm -f "${tmplog}"' EXIT
 mapfile -d '' -t scripts < <(find "$TESTS_DIR"/self -type f -name \*.bt -print0 | sort -z)
 
 green='\033[32m'
+red='\033[31m'
 nc='\033[0m'
 
 total_tests=0
@@ -87,6 +88,7 @@ printf "${green}[==========]${nc} Found %d test%s in %d test case%s.\n\n" \
     "${#scripts[@]}" "$([[ ${#scripts[@]} -ne 1 ]] && echo s)"
 
 rc=0
+failed_scripts=()
 for script in "${scripts[@]}"; do
     count=$(grep -c '^test:' "${script}" || true)
     printf "${green}[----------]${nc} Found %d test%s in %s\n" \
@@ -107,6 +109,11 @@ for script in "${scripts[@]}"; do
                 continue
         fi
         rc=${status}
+        failed_scripts+=( "$(basename "${script}")" )
+        if ! grep -q "tests\? ran\.$" "${tmplog}"; then
+            printf "${red}[  FAILED  ]${nc} %s: failed to load (exit status %d)\n\n" \
+                "$(basename "${script}")" "${status}"
+        fi
     fi
 
     filter_matched_count=$(( filter_matched_count + 1 ))
@@ -115,6 +122,14 @@ done
 if [[ ${filter_matched_count} -eq 0 ]] && [[ -n ${FILTER} ]]; then
     echo >&2 "No probes matched filter '${FILTER}'"
     exit 2
+fi
+
+if [[ ${#failed_scripts[@]} -ne 0 ]]; then
+    printf "${red}[  FAILED  ]${nc} %d test case%s failed:\n" \
+        "${#failed_scripts[@]}" "$([[ ${#failed_scripts[@]} -ne 1 ]] && echo s)"
+    for failed in "${failed_scripts[@]}"; do
+        printf "${red}[  FAILED  ]${nc} %s\n" "${failed}"
+    done
 fi
 
 exit "${rc}"
