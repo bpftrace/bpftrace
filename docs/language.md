@@ -192,6 +192,34 @@ interval:s:1 { // can also be used to comment inline
 }
 ```
 
+## Comptime
+
+Similar to [Zig's "comptime"](https://zig.guide/language-basics/comptime/), the `comptime` keyword indicates an expression that must be evaluated at compile time (before any probes are attached). This can be used for folding and branch pruning so that the same BPF program can be used in different environments.
+
+```bpftrace
+if comptime (kfunc_exist("bpf_iter_task_vma_new")) {
+  // use kfunc
+} else {
+  // fallback behavior
+}
+```
+
+Here bpftrace will remove the branch containing the call to the kfunc `bpf_iter_task_vma_new` if it doesn't exist on the system, which prevents an error.
+
+You can also use it in normal expressions e.g. `$a = comptime (1 + 2);` becomes `$a = 3;`.
+
+Note: if the expression following `comptime` cannot be evaluated at compile time then an error is issued e.g.
+
+```
+stdin:1:22-40: ERROR: Unable to resolve comptime expression
+begin { @a = 1; $b = comptime (@a == 2); }
+                     ~~~~~~~~~~~~~~~~~~
+```
+
+There are several standard library functions/builtins that are evaluated at compile time and can be used with `comptime` e.g. `probetype`, `offsetof`, `sizeof`, and others.
+
+Read more in the [`comptime` intro post](https://bpftrace.org/blog/comptime).
+
 ## Conditionals
 
 Conditional expressions are supported in the form of if/else statements and the ternary operator.
@@ -634,7 +662,7 @@ Identifiers must match the following regular expression: `[_a-zA-Z][_a-zA-Z0-9]*
 
 ## Keywords
 
-`break`, `config`, `continue`, `else`, `for`, `if`, `import`, `let`, `macro`, `offsetof`, `return`, `sizeof`, `unroll`, `while` (deprecated).
+`break`, `comptime`, `config`, `continue`, `else`, `for`, `if`, `import`, `let`, `macro`, `offsetof`, `return`, `sizeof`, `unroll`, `while` (deprecated).
 
 * `return` - The return keyword is used to exit the current probe. This differs from `exit()` in that it doesn’t exit bpftrace.
 
