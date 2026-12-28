@@ -61,9 +61,9 @@ inline std::vector<Pass> AllParsePasses(
   passes.emplace_back(CreateArgsResolverPass());
   passes.emplace_back(CreateFieldAnalyserPass());
   passes.emplace_back(CreateClangParsePass(std::move(extra_flags)));
-  passes.emplace_back(CreateFoldLiteralsPass());
-  passes.emplace_back(CreateBuiltinsPass());
   passes.emplace_back(CreateCMacroExpansionPass());
+  passes.emplace_back(CreateBuiltinsPass());
+  passes.emplace_back(CreateFoldLiteralsPass());
   passes.emplace_back(CreateIterDesugarPass());
   passes.emplace_back(CreateMapSugarPass());
   passes.emplace_back(CreateNamedParamsPass());

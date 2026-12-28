@@ -1,8 +1,12 @@
+#include <algorithm>
 #include <optional>
 
 #include "ast/ast.h"
 #include "ast/passes/fold_literals.h"
+#include "ast/signal_bt.h"
 #include "ast/visitor.h"
+#include "attached_probe.h"
+#include "bpffeature.h"
 #include "bpftrace.h"
 #include "log.h"
 #include "util/int_parser.h"
@@ -13,11 +17,129 @@ namespace {
 
 const auto FLOW_ERROR = "unable to fold literals due to overflow or underflow";
 
+enum class Constness {
+  NotConst,
+  Unknown,
+  Const,
+};
+
+Constness constness(const Expression &expr);
+
+Constness constness(const ExpressionList &exprs)
+{
+  auto result = Constness::Const;
+  for (const auto &expr : exprs) {
+    result = std::min(result, constness(expr));
+  }
+  return result;
+}
+
+Constness constness(const StatementList &stmts)
+{
+  auto result = Constness::Const;
+  for (const auto &stmt : stmts) {
+    const auto *expr_stmt = stmt.as<ExprStatement>();
+    const auto *if_expr = expr_stmt ? expr_stmt->expr.as<IfExpr>() : nullptr;
+    if (if_expr && if_expr->cond.is<Comptime>()) {
+      result = std::min(result, Constness::Unknown);
+    } else {
+      return Constness::NotConst;
+    }
+  }
+  return result;
+}
+
+Constness constness(const Expression &expr)
+{
+  if (expr.is_literal() || expr.is<Sizeof>() || expr.is<Offsetof>() ||
+      expr.is<Typeinfo>() || expr.is<PositionalParameter>() ||
+      expr.is<PositionalParameterCount>()) {
+    return Constness::Const;
+  }
+  if (const auto *tuple = expr.as<Tuple>()) {
+    return constness(tuple->elems);
+  }
+  if (const auto *record = expr.as<Record>()) {
+    auto result = Constness::Const;
+    for (const auto *elem : record->elems) {
+      result = std::min(result, constness(elem->expr));
+    }
+    return result;
+  }
+  // The expression has already been folded, so an operation whose operands
+  // are all literals is one that the folder can't reduce to a literal.
+  if (const auto *unop = expr.as<Unop>()) {
+    if (unop->expr.is_literal()) {
+      return Constness::NotConst;
+    }
+    if (unop->op == Operator::LNOT || unop->op == Operator::BNOT ||
+        unop->op == Operator::MINUS) {
+      return constness(unop->expr);
+    }
+    return Constness::NotConst;
+  }
+  if (const auto *binop = expr.as<Binop>()) {
+    if (binop->left.is_literal() && binop->right.is_literal()) {
+      return Constness::NotConst;
+    }
+    return std::min(constness(binop->left), constness(binop->right));
+  }
+  if (const auto *acc = expr.as<TupleAccess>()) {
+    if (acc->expr.is_literal()) {
+      return Constness::NotConst;
+    }
+    return constness(acc->expr);
+  }
+  if (const auto *acc = expr.as<FieldAccess>()) {
+    if (acc->expr.is_literal()) {
+      return Constness::NotConst;
+    }
+    return constness(acc->expr);
+  }
+  if (const auto *acc = expr.as<ArrayAccess>()) {
+    if (acc->expr.is_literal() && acc->indexpr.is_literal()) {
+      return Constness::NotConst;
+    }
+    return std::min(constness(acc->expr), constness(acc->indexpr));
+  }
+  if (const auto *comptime = expr.as<Comptime>()) {
+    return constness(comptime->expr);
+  }
+  if (const auto *block = expr.as<BlockExpr>()) {
+    return std::min(constness(block->stmts), constness(block->expr));
+  }
+  if (const auto *if_expr = expr.as<IfExpr>()) {
+    if (const auto *comptime = if_expr->cond.as<Comptime>()) {
+      // Only the branch that is taken matters.
+      if (constness(comptime->expr) == Constness::NotConst) {
+        return Constness::NotConst;
+      }
+      auto left = constness(if_expr->left);
+      auto right = constness(if_expr->right);
+      return left == right ? left : Constness::Unknown;
+    }
+    return std::min({ constness(if_expr->cond),
+                      constness(if_expr->left),
+                      constness(if_expr->right) });
+  }
+  if (const auto *call = expr.as<Call>()) {
+    if (is_comptime_call(*call)) {
+      return call->func == "__builtin_is_literal" ? Constness::Const
+                                                  : constness(call->vargs);
+    }
+  }
+  return Constness::NotConst;
+}
+
 class LiteralFolder : public Visitor<LiteralFolder, std::optional<Expression>> {
 public:
   LiteralFolder(ASTContext &ast) : ast_(ast) {};
+  LiteralFolder(ASTContext &ast, BPFfeature &feature)
+      : ast_(ast), feature_(&feature) {};
   LiteralFolder(ASTContext &ast, BPFtrace &bpftrace)
-      : ast_(ast), bpftrace_(std::ref(bpftrace)) {};
+      : ast_(ast),
+        bpftrace_(std::ref(bpftrace)),
+        feature_(bpftrace.feature_.get()) {};
 
   using Visitor<LiteralFolder, std::optional<Expression>>::visit;
 
@@ -48,6 +170,7 @@ private:
 
   ASTContext &ast_;
   std::optional<std::reference_wrapper<BPFtrace>> bpftrace_;
+  BPFfeature *feature_ = nullptr;
 
   Probe *probe_ = nullptr;
 };
@@ -752,8 +875,43 @@ std::optional<Expression> LiteralFolder::visit(Call &call)
       }
     }
     return ast_.make_node<String>(call.loc, s);
-  } else {
-    Visitor<LiteralFolder, std::optional<Expression>>::visit(call);
+  }
+
+  Visitor<LiteralFolder, std::optional<Expression>>::visit(call);
+
+  if (!is_comptime_call(call) || call.vargs.size() != 1) {
+    return std::nullopt;
+  }
+
+  if (call.func == "__builtin_is_literal") {
+    switch (constness(call.vargs.at(0))) {
+      case Constness::Const:
+        return ast_.make_node<Boolean>(call.loc, true);
+      case Constness::NotConst:
+        return ast_.make_node<Boolean>(call.loc, false);
+      case Constness::Unknown:
+        return std::nullopt;
+    }
+  }
+
+  // The remaining calls take a single string literal.
+  auto *str = call.vargs.at(0).as<String>();
+  if (!str) {
+    return std::nullopt;
+  }
+
+  if (call.func == "__builtin_signal_num") {
+    auto signal_num = signal_name_to_num(str->value);
+    if (signal_num > 0) {
+      return ast_.make_node<Integer>(call.loc, signal_num);
+    }
+  } else if (call.func == "__builtin_kfunc_exist" && feature_) {
+    return ast_.make_node<Boolean>(call.loc, feature_->has_kfunc(str->value));
+  } else if (call.func == "__builtin_kfunc_allowed" && feature_ && probe_ &&
+             !probe_->attach_points.empty()) {
+    ProbeType type = probetype(probe_->attach_points.front()->provider);
+    return ast_.make_node<Boolean>(
+        call.loc, feature_->kfunc_allowed(str->value.c_str(), progtype(type)));
   }
 
   return std::nullopt;
@@ -927,9 +1085,18 @@ void fold(ASTContext &ast, Expression &expr)
   folder.visit(expr);
 }
 
-void fold(ASTContext &ast)
+bool is_comptime_call(const Call &call)
 {
-  LiteralFolder folder(ast);
+  return call.ns == Call::Namespace::Default &&
+         (call.func == "__builtin_is_literal" ||
+          call.func == "__builtin_kfunc_allowed" ||
+          call.func == "__builtin_kfunc_exist" ||
+          call.func == "__builtin_signal_num");
+}
+
+void fold(ASTContext &ast, BPFfeature &feature)
+{
+  LiteralFolder folder(ast, feature);
   folder.visit(ast.root);
 }
 

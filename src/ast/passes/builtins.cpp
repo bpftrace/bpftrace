@@ -3,8 +3,6 @@
 
 #include "arch/arch.h"
 #include "ast/passes/builtins.h"
-#include "ast/passes/fold_literals.h"
-#include "ast/signal_bt.h"
 #include "ast/visitor.h"
 #include "bpffeature.h"
 #include "bpftrace.h"
@@ -36,38 +34,6 @@ public:
   std::optional<Expression> visit(Builtin &builtin)
   {
     return fold_builtin(builtin.ident, builtin.loc);
-  }
-
-  std::optional<Expression> visit(Call &call)
-  {
-    Visitor<Builtins, std::optional<Expression>>::visit(call);
-    if (call.func == "__builtin_signal_num" && call.vargs.size() == 1) {
-      if (auto *str = call.vargs.at(0).as<String>()) {
-        auto signal_num = signal_name_to_num(str->value);
-        if (signal_num > 0) {
-          return ast_.make_node<Integer>(str->loc, signal_num);
-        }
-      }
-    } else if (call.func == "__builtin_kfunc_exist" && call.vargs.size() == 1) {
-      if (auto *kfunc = call.vargs.at(0).as<String>()) {
-        return ast_.make_node<Boolean>(
-            kfunc->loc, bpftrace_.feature_->has_kfunc(kfunc->value));
-      }
-    } else if (call.func == "__builtin_kfunc_allowed" &&
-               call.vargs.size() == 1) {
-      ProbeType type = probetype(probe_->attach_points.front()->provider);
-      bpf_prog_type prog_type = progtype(type);
-      if (auto *kfunc = call.vargs.at(0).as<String>()) {
-        return ast_.make_node<Boolean>(
-            kfunc->loc,
-            bpftrace_.feature_->kfunc_allowed(kfunc->value.c_str(), prog_type));
-      }
-    } else if (call.func == "__builtin_is_literal" && call.vargs.size() == 1) {
-      return ast_.make_node<Boolean>(call.vargs.at(0).loc(),
-                                     call.vargs.at(0).is_literal());
-    }
-
-    return std::nullopt;
   }
 
   std::optional<Expression> visit(Probe &probe)
@@ -208,7 +174,6 @@ Pass CreateBuiltinsPass()
   auto fn = [&](ASTContext &ast, BPFtrace &bpftrace) {
     Builtins builtins(ast, bpftrace);
     builtins.visit(ast.root);
-    fold(ast);
   };
 
   return Pass::create("Builtins", fn);
