@@ -216,7 +216,7 @@ begin { @a = 1; $b = comptime (@a == 2); }
                      ~~~~~~~~~~~~~~~~~~
 ```
 
-There are several standard library functions/builtins that are evaluated at compile time and can be used with `comptime` e.g. `probetype`, `offsetof`, `sizeof`, and others.
+There are several standard library functions/builtins that are evaluated at compile time and can be used with `comptime` e.g. `probetype`, `offsetof`, `has_field`, `sizeof`, and others.
 
 Read more in the [`comptime` intro post](https://bpftrace.org/blog/comptime).
 
@@ -662,7 +662,7 @@ Identifiers must match the following regular expression: `[_a-zA-Z][_a-zA-Z0-9]*
 
 ## Keywords
 
-`break`, `comptime`, `config`, `continue`, `else`, `for`, `if`, `import`, `let`, `macro`, `offsetof`, `return`, `sizeof`, `unroll`, `while` (deprecated).
+`break`, `comptime`, `config`, `continue`, `else`, `for`, `has_field`, `if`, `import`, `let`, `macro`, `offsetof`, `return`, `sizeof`, `unroll`, `while` (deprecated).
 
 * `return` - The return keyword is used to exit the current probe. This differs from `exit()` in that it doesn’t exit bpftrace.
 
@@ -1978,6 +1978,7 @@ $b = (buffer[256])arg0;   // buffer of 256 bytes
 The following functions accept a type OR an expression, which is evaluated in order to get a type:
 - `sizeof`
 - `offsetof`
+- `has_field`
 - `typeof`
 - `typeinfo` (unstable)
 

@@ -30,6 +30,7 @@ public:
   std::optional<Expression> visit(Expression &expr);
   std::optional<Expression> visit(Binop &binop);
   std::optional<Expression> visit(Offsetof &offof);
+  std::optional<Expression> visit(HasField &has_field);
   std::optional<Expression> visit(Sizeof &szof);
   std::optional<Expression> visit(Typeinfo &typeinfo);
   std::optional<Expression> visit(FieldAccess &acc);
@@ -211,6 +212,28 @@ std::optional<Expression> AstTransformer::visit(Offsetof &offof)
   }
 
   return ast_.make_node<Integer>(Location(offof.loc), offset);
+}
+
+std::optional<Expression> AstTransformer::visit(HasField &has_field)
+{
+  SizedType type = get_type(has_field.type_of);
+  if (type.IsNoneTy()) {
+    return std::nullopt;
+  }
+
+  for (const auto &field : has_field.field) {
+    while (type.IsPtrTy()) {
+      type = type.GetPointeeTy();
+    }
+    bool is_struct = type.IsRecordTy() ||
+                     (type.IsCTypeTy() && type.GetStruct());
+    if (!is_struct || !type.HasField(field)) {
+      return ast_.make_node<Boolean>(Location(has_field.loc), false);
+    }
+    type = type.GetField(field).type;
+  }
+
+  return ast_.make_node<Boolean>(Location(has_field.loc), true);
 }
 
 std::optional<Expression> AstTransformer::visit(Sizeof &szof)

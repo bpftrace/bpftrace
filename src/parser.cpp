@@ -2133,7 +2133,7 @@ Expression Parser::parse_postfix(Expression expr, int begin_line, int begin_col)
 }
 
 // Primary expressions: atoms, calls, parenthesized/tuple/record exprs,
-// if-expressions, sizeof, offsetof, typeinfo, comptime.
+// if-expressions, sizeof, offsetof, has_field, typeinfo, comptime.
 Expression Parser::parse_primary()
 {
   PARSE_TRACE("parse_primary, next='" << peek() << "'");
@@ -2207,6 +2207,18 @@ Expression Parser::parse_primary()
     auto loc = make_loc(begin_line, begin_col, line_, col_);
     auto *o = ctx_.make_node<Offsetof>(loc, typeof_node, std::move(fields));
     return { o };
+  }
+
+  // has_field(type_or_expr, field.field...)
+  if (match("has_field")) {
+    expect('(');
+    auto *typeof_node = parse_type_annotation();
+    expect(',');
+    auto fields = parse_field_access();
+    expect(')');
+    auto loc = make_loc(begin_line, begin_col, line_, col_);
+    auto *h = ctx_.make_node<HasField>(loc, typeof_node, std::move(fields));
+    return { h };
   }
 
   // typeinfo(type_or_expr)

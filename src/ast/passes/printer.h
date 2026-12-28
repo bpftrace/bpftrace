@@ -81,6 +81,7 @@ public:
   Buffer visit(Call &call);
   Buffer visit(Sizeof &szof);
   Buffer visit(Offsetof &ofof);
+  Buffer visit(HasField &has_field);
   Buffer visit(TypeArg &type_arg);
   Buffer visit(Typeof &typeof);
   Buffer visit(Typeinfo &typeinfo);

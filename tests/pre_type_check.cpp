@@ -816,6 +816,10 @@ TEST(MapPreCheck, no_meta_map_assignments)
        "print(offsetof({ "
        "@a =1; *$a}, x)); }",
        "Map assignments not allowed inside of offsetof");
+  test("struct Foo { int x; }  begin { let $a : struct Foo* = 1; "
+       "print(has_field({ "
+       "@a =1; *$a}, x)); }",
+       "Map assignments not allowed inside of has_field");
 }
 
 } // namespace bpftrace::test::pre_type_check

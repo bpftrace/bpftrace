@@ -183,6 +183,7 @@ class TypeArg;
 class Call;
 class Sizeof;
 class Offsetof;
+class HasField;
 class Map;
 class Variable;
 class VariableAddr;
@@ -213,6 +214,7 @@ class Expression : public VariantNode<Integer,
                                       Call,
                                       Sizeof,
                                       Offsetof,
+                                      HasField,
                                       Map,
                                       Variable,
                                       VariableAddr,
@@ -741,6 +743,34 @@ public:
   {
     if (auto cmp = ptr_deref_compare(type_of, other.type_of); cmp != 0)
       return cmp;
+    return field <=> other.field;
+  }
+
+  Typeof *type_of = nullptr;
+  std::vector<std::string> field;
+};
+
+class HasField : public Node {
+public:
+  explicit HasField(ASTContext &ctx,
+                    Location &&loc,
+                    Typeof *type_of,
+                    std::vector<std::string> field)
+      : Node(ctx, std::move(loc)), type_of(type_of), field(std::move(field)) {};
+  explicit HasField(ASTContext &ctx, const Location &loc, const HasField &other)
+      : Node(ctx, loc + other.loc),
+        type_of(clone(ctx, loc + other.loc, other.type_of)),
+        field(other.field) {};
+
+  bool operator==(const HasField &other) const
+  {
+    return ptr_deref_equal(type_of, other.type_of) && field == other.field;
+  }
+  std::strong_ordering operator<=>(const HasField &other) const
+  {
+    if (auto cmp = ptr_deref_compare(type_of, other.type_of); cmp != 0) {
+      return cmp;
+    }
     return field <=> other.field;
   }
 

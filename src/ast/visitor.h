@@ -85,6 +85,10 @@ public:
   {
     return visitImpl(ofof.type_of);
   }
+  R visit(HasField &has_field)
+  {
+    return visitImpl(has_field.type_of);
+  }
   R visit([[maybe_unused]] TypeArg &type_arg)
   {
     return default_value();

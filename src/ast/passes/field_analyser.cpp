@@ -31,6 +31,7 @@ public:
   void visit(MapAccess &acc);
   void visit(Sizeof &szof);
   void visit(Offsetof &offof);
+  void visit(HasField &has_field);
   void visit(Typeof &typeof);
   void visit(AssignMapStatement &assignment);
   void visit(AssignVarStatement &assignment);
@@ -186,6 +187,11 @@ void FieldAnalyser::visit(Sizeof &szof)
 void FieldAnalyser::visit(Offsetof &offof)
 {
   visit(*offof.type_of);
+}
+
+void FieldAnalyser::visit(HasField &has_field)
+{
+  visit(*has_field.type_of);
 }
 
 void FieldAnalyser::visit(Typeof &typeof)

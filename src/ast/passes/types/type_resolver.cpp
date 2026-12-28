@@ -311,6 +311,7 @@ public:
   void visit(MapAddr &map_addr);
   void visit(NegativeInteger &integer);
   void visit(Offsetof &offof);
+  void visit(HasField &has_field);
   void visit(PositionalParameter &param);
   void visit(PositionalParameterCount &param);
   void visit(Probe &probe);
@@ -1957,6 +1958,37 @@ void TypeRuleCollector::visit(Offsetof &offof)
           return CreateNone();
         }
         return CreateUInt8();
+      },
+  });
+}
+
+void TypeRuleCollector::visit(HasField &has_field)
+{
+  visit(*has_field.type_of);
+  auto *probe = probe_;
+  resolver_.add_type_rule({
+      .output = &has_field,
+      .inputs = { has_field.type_of },
+      .resolve = [this, &has_field, probe](
+                     const std::vector<SizedType> &inputs) -> SizedType {
+        // Load the fields along the path so AstTransformer can check them.
+        auto type = inputs[0];
+        for (const auto &field : has_field.field) {
+          if (!resolve_external_type(type, has_field)) {
+            return CreateNone();
+          }
+          while (type.IsPtrTy()) {
+            type = type.GetPointeeTy();
+          }
+          resolve_fields(type, probe);
+          bool is_struct = type.IsRecordTy() ||
+                           (type.IsCTypeTy() && type.GetStruct());
+          if (!is_struct || !type.HasField(field)) {
+            break;
+          }
+          type = type.GetField(field).type;
+        }
+        return CreateBool();
       },
   });
 }

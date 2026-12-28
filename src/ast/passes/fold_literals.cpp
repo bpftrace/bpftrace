@@ -52,8 +52,8 @@ Constness constness(const StatementList &stmts)
 Constness constness(const Expression &expr)
 {
   if (expr.is_literal() || expr.is<Sizeof>() || expr.is<Offsetof>() ||
-      expr.is<Typeinfo>() || expr.is<PositionalParameter>() ||
-      expr.is<PositionalParameterCount>()) {
+      expr.is<HasField>() || expr.is<Typeinfo>() ||
+      expr.is<PositionalParameter>() || expr.is<PositionalParameterCount>()) {
     return Constness::Const;
   }
   if (const auto *tuple = expr.as<Tuple>()) {

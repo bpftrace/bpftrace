@@ -2254,6 +2254,41 @@ TEST(Parser, offsetof_builtin_type)
                          { "timestamp" })) })));
 }
 
+TEST(Parser, has_field)
+{
+  test("struct Foo { int x; } begin { has_field(struct Foo, x); }",
+       Program()
+           .WithCStatements({ CStatement("struct Foo { int x; };") })
+           .WithProbe(
+               Probe({ "begin" },
+                     { ExprStatement(HasField(
+                         ParsedType(ast::ParsedType::Kind::Struct, "Foo"),
+                         { "x" })) })));
+  test("struct Foo { int x; } begin { has_field(typeof(struct Foo), a.b); }",
+       Program()
+           .WithCStatements({ CStatement("struct Foo { int x; };") })
+           .WithProbe(
+               Probe({ "begin" },
+                     { ExprStatement(HasField(
+                         ParsedType(ast::ParsedType::Kind::Struct, "Foo"),
+                         { "a", "b" })) })));
+  test("begin { $r = (a = 1); has_field($r, a); }",
+       Program().WithProbe(Probe(
+           { "begin" },
+           { AssignVarStatement(Variable("$r"),
+                                Record({ NamedArgument("a", Integer(1)) })),
+             ExprStatement(HasField(Variable("$r"), { "a" })) })));
+
+  test_parse_failure("begin { has_field($x, \"a\"); }", R"(
+stdin:1:23-24: ERROR: syntax: expected ')'
+begin { has_field($x, "a"); }
+                      ~
+stdin:1:23-24: ERROR: syntax: expected ';'
+begin { has_field($x, "a"); }
+                      ~
+)");
+}
+
 TEST(Parser, sizeof_unknown_type)
 {
   test("kprobe:sys_read { sizeof(mytype); }",

@@ -238,8 +238,8 @@ static bool is_primitive(const Expression& expr)
       expr.is<Boolean>() || expr.is<PositionalParameter>() ||
       expr.is<PositionalParameterCount>() || expr.is<None>() ||
       expr.is<Identifier>() || expr.is<Builtin>() || expr.is<Sizeof>() ||
-      expr.is<Offsetof>() || expr.is<Typeinfo>() || expr.is<Variable>() ||
-      expr.is<ArrayAccess>() || expr.is<TupleAccess>() ||
+      expr.is<Offsetof>() || expr.is<HasField>() || expr.is<Typeinfo>() ||
+      expr.is<Variable>() || expr.is<ArrayAccess>() || expr.is<TupleAccess>() ||
       expr.is<MapAccess>() || expr.is<Call>() || expr.is<Map>() ||
       expr.is<FieldAccess>()) {
     return true;
@@ -482,11 +482,11 @@ static bool is_array_access_ident(const Expression& expr)
 }
 
 // Check if the expression used as a type-context argument (e.g. to `typeinfo`,
-// `typeof`, `sizeof`, `offsetof`) is an array access on a bare identifier. If
-// so, we need to make sure to wrap this expression in parens to ensure that it
-// re-parses as an expression instead of as a ParsedType (Kind::Array). For
-// example these two parse differently: `typeof(ident[0])` and
-// `typeof((ident[0]))`. The first is a parsed as a type (an array of type
+// `typeof`, `sizeof`, `offsetof`, `has_field`) is an array access on a bare
+// identifier. If so, we need to make sure to wrap this expression in parens to
+// ensure that it re-parses as an expression instead of as a ParsedType
+// (Kind::Array). For example these two parse differently: `typeof(ident[0])`
+// and `typeof((ident[0]))`. The first is a parsed as a type (an array of type
 // `ident` with 0 elements) while the second is parsed as an ArrayAccess
 // expression of the ident `ident`. This is important because in the second case
 // `ident` could be a macro (with no arguments) that gets expanded, while the
@@ -536,6 +536,24 @@ Buffer Formatter::visit(Offsetof& ofof)
   return Buffer()
       .text("offsetof(")
       .append(format_type_arg(ofof.type_of->record, max_width))
+      .text(", ")
+      .append(std::move(fields))
+      .text(")");
+}
+
+Buffer Formatter::visit(HasField& has_field)
+{
+  // N.B. Does not support splitting.
+  auto fields = Buffer();
+  for (size_t i = 0; i < has_field.field.size(); i++) {
+    if (i > 0) {
+      fields = fields.text(".");
+    }
+    fields = fields.text(has_field.field[i]);
+  }
+  return Buffer()
+      .text("has_field(")
+      .append(format_type_arg(has_field.type_of->record, max_width))
       .text(", ")
       .append(std::move(fields))
       .text(")");

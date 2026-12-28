@@ -59,6 +59,7 @@ public:
   void visit(AssignVarStatement &assignment);
   void visit(BlockExpr &block);
   void visit(For &f);
+  void visit(HasField &has_field);
   void visit(Offsetof &offof);
   void visit(Probe &probe);
   void visit(Sizeof &szof);
@@ -73,7 +74,7 @@ private:
   void check_variable_decls();
   std::vector<Scope> scope_stack_;
   std::map<Scope, std::map<std::string, VarInfo>> variables_;
-  uint32_t meta_depth_ = 0; // sizeof, offsetof, typeof, typeinfo
+  uint32_t meta_depth_ = 0; // sizeof, offsetof, has_field, typeof, typeinfo
 };
 
 VarInfo *VariablePreCheck::find_variable(const std::string &name)
@@ -147,6 +148,13 @@ void VariablePreCheck::visit(For &f)
   visit(f.block);
 
   scope_stack_.pop_back();
+}
+
+void VariablePreCheck::visit(HasField &has_field)
+{
+  meta_depth_++;
+  Visitor<VariablePreCheck>::visit(has_field);
+  meta_depth_--;
 }
 
 void VariablePreCheck::visit(Offsetof &offof)
@@ -337,10 +345,16 @@ public:
   explicit MapCheck() = default;
 
   using Visitor<MapCheck>::visit;
+  void visit(HasField &has_field);
   void visit(Offsetof &offof);
   void visit(Sizeof &szof);
   void visit(Typeof &typeof);
 };
+
+void MapCheck::visit(HasField &has_field)
+{
+  AssignMapDisallowed<"has_field">().visit(has_field.type_of->record);
+}
 
 void MapCheck::visit(Offsetof &offof)
 {

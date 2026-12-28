@@ -102,7 +102,8 @@ Unary      = "++" Unary | "--" Unary | "&" Unary
            | Postfix
 Postfix    = Primary ("." field | "->" field | "[" expr "]" | "++" | "--")*
 Primary    = "(" ParenExpr ")"
-           | "if" ... | "sizeof" ... | "offsetof" ... | "typeinfo" ...
+           | "if" ... | "sizeof" ... | "offsetof" ... | "has_field" ...
+           | "typeinfo" ...
            | "comptime" Unary
            | "{" Block "}"
            | Call | Builtin | Identifier

@@ -1458,6 +1458,53 @@ inline OffsetofMatcher Offsetof(const Matcher<const ast::ParsedType&>& type,
   return OffsetofMatcher().WithType(type).WithField(field);
 }
 
+class HasFieldMatcher : public NodeMatcher<HasFieldMatcher, ast::HasField> {
+public:
+  HasFieldMatcher& WithExpr(const Matcher<const ast::Expression&>& expr_matcher)
+  {
+    return Where([expr_matcher](const ast::HasField& node) {
+      if (!node.type_of ||
+          !std::holds_alternative<ast::Expression>(node.type_of->record)) {
+        node.addError() << "record is not an expression";
+        return false;
+      }
+      return MatchWith(node,
+                       expr_matcher,
+                       std::get<ast::Expression>(node.type_of->record));
+    });
+  }
+
+  HasFieldMatcher& WithType(const Matcher<const ast::ParsedType&>& type_matcher)
+  {
+    return Where([type_matcher](const ast::HasField& node) {
+      if (!node.type_of ||
+          !std::holds_alternative<ast::ParsedType*>(node.type_of->record)) {
+        node.addError() << "record is not a ParsedType";
+        return false;
+      }
+      const auto* type = std::get<ast::ParsedType*>(node.type_of->record);
+      return type && MatchWith(node, type_matcher, *type);
+    });
+  }
+
+  HasFieldMatcher& WithField(const std::vector<std::string>& field)
+  {
+    return Where(CheckField(&ast::HasField::field, field, "field path"));
+  }
+};
+
+inline HasFieldMatcher HasField(const Matcher<const ast::Expression&>& expr,
+                                const std::vector<std::string>& field)
+{
+  return HasFieldMatcher().WithExpr(expr).WithField(field);
+}
+
+inline HasFieldMatcher HasField(const Matcher<const ast::ParsedType&>& type,
+                                const std::vector<std::string>& field)
+{
+  return HasFieldMatcher().WithType(type).WithField(field);
+}
+
 class IdentifierMatcher
     : public NodeMatcher<IdentifierMatcher, ast::Identifier> {};
 
