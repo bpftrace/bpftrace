@@ -22,6 +22,17 @@ test:global_buf
   }
 }
 
+test:buf_map_key
+{
+  @buf_map_key[buf("ok_key", 6)] = 1;
+  if (@buf_map_key[buf("ok_key", 6)] != 1) {
+    return 1;
+  }
+  if has_key(@buf_map_key, buf("no_key", 6)) {
+    return 1;
+  }
+}
+
 test:map_associative_array
 {
   @map_associative_array[123] = 456;
@@ -87,6 +98,62 @@ test:per_cpu_map_cast
     return 1;
   }
   if ((int64)@per_cpu_map_cast_b != 10) {
+    return 1;
+  }
+}
+
+test:sum
+{
+  @sum = sum(1);
+  @sum = sum(2);
+  @sum = sum(3);
+  if (@sum != 6) {
+    return 1;
+  }
+}
+
+test:avg
+{
+  @avg = avg(1);
+  @avg = avg(2);
+  @avg = avg(3);
+  if (@avg != 2) {
+    return 1;
+  }
+}
+
+test:stats_field_access
+{
+  @stats_field_access = stats(4);
+  @stats_field_access = stats(8);
+  $count = @stats_field_access.count;
+  $total = @stats_field_access.total;
+  $avg = @stats_field_access.avg;
+  if ($count != 2) {
+    return 1;
+  }
+  if ($total != 12) {
+    return 1;
+  }
+  if ($avg != 6) {
+    return 1;
+  }
+}
+
+test:stats_field_access_keyed
+{
+  @stats_field_access_keyed[10] = stats(4);
+  @stats_field_access_keyed[10] = stats(8);
+  $count = @stats_field_access_keyed[10].count;
+  $total = @stats_field_access_keyed[10].total;
+  $avg = @stats_field_access_keyed[10].avg;
+  if ($count != 2) {
+    return 1;
+  }
+  if ($total != 12) {
+    return 1;
+  }
+  if ($avg != 6) {
     return 1;
   }
 }

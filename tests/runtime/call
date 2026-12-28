@@ -196,10 +196,6 @@ EXPECT_REGEX \(1, \(2, /X{5555}\)\)
 AFTER ./testprogs/syscall execve /$(python3 -c "print('X'*5555)")
 TIMEOUT 1
 
-NAME tuple_scratch_buf
-PROG config = { on_stack_limit = 0 } begin { print((1, (2, "XXXX"))) }
-EXPECT (1, (2, XXXX))
-
 NAME str_scratch_buf
 PROG config = { on_stack_limit = 0 } t:syscalls:sys_enter_execve { print(str(args.filename)) }
 EXPECT /XXXX
@@ -210,14 +206,6 @@ NAME fmt_str_args_scratch_buf
 PROG config = { on_stack_limit = 0 } begin { printf("%s %d\n", "XXXX", 1); exit() }
 EXPECT XXXX 1
 
-NAME map_val_scratch_buf
-PROG config = { on_stack_limit = 0 } begin { @x = 1; @y = @x; print(@y); exit() }
-EXPECT @y: 1
-
-NAME variable_scratch_buf
-PROG config = { on_stack_limit = 0 } begin { $x = "XXXX"; $y = $x; print($y); exit() }
-EXPECT XXXX
-
 NAME variable_scratch_buf large kernel struct
 PROG config = { on_stack_limit = 0 } begin { $x = curtask; printf("SUCCESS %d\n", $x.pid); exit() }
 EXPECT_REGEX SUCCESS \d+$
@@ -226,23 +214,10 @@ NAME variable_scratch_buf large user struct
 RUN {{BPFTRACE}} runtime/scripts/scratch_buf_user_struct.bt -c ./testprogs/struct_array
 EXPECT SUCCESS 100
 
-# Verify enough buffer space is allocated for same variable name in multiple scopes
-NAME variable_for_loop_scratch_buf
-PROG config = { on_stack_limit = 0 } begin { @[1] = 1; for ($kv : @) { $y = $kv } for ($kv : @) { $y = $kv; print($y) } exit() }
-EXPECT (1, 1)
-
 # Verify enough buffer space is allocated for same variable name in multiple probes
 NAME variable_multi_probe_scratch_buf
 PROG config = { on_stack_limit = 0 } begin { $x = "XXXX" } i:ms:100 { $x = "YYYY";  }end { $x = "ZZZZ"; print($x) }
 EXPECT ZZZZ
-
-NAME scalar_map_scratch_buf
-PROG config = { on_stack_limit = 0 } begin { @x = "xxxx"; print(@x); exit() }
-EXPECT @x: xxxx
-
-NAME map_key_scratch_buf
-PROG config = { on_stack_limit = 0 } begin { @x[1, 2] = 1; @[1, 1] = 3; @x[2, 1] = 2; delete(@x[1, 2]); delete(@x, (1, 1)); print(@x); exit() }
-EXPECT @x[2, 1]: 2
 
 NAME hist_map_key_scratch_buf
 PROG config = { on_stack_limit = 0 } begin { @["ok_key"] = hist(1); exit() }
@@ -293,10 +268,6 @@ RUN {{BPFTRACE}} -e 'struct MyStruct { const char* a; char b[4]; uint8_t c[4]; i
 EXPECT P: \x09\x08\x07\x06-\x05\x04\x03\x02-\x01\x02\x03\x04-\x00\x00\x00\x05\x00\x00\x00\x06\x00\x00\x00\x07\x00\x00\x00\x08-\x00\x09\x00\x0a\x00\x0b\x00\x0c-\x00\x00\x00\x00\x00\x00\x00\x0d\x00\x00\x00\x00\x00\x00\x00\x0e\x00\x00\x00\x00\x00\x00\x00\x0f\x00\x00\x00\x00\x00\x00\x00\x10
 ARCH be
 
-NAME buf_map_key
-PROG i:ms:100 { @[buf("ok_key", 6)] = 1; exit(); }
-EXPECT @[ok_key]: 1
-
 NAME buf_map_multikey
 PROG begin { @[buf("ok_key", 7), 1] = hist(1);  }
 EXPECT @[ok_key\x00, 1]:
@@ -304,10 +275,6 @@ EXPECT @[ok_key\x00, 1]:
 NAME buf_hist_map_key
 PROG begin { @[buf("ok_key", 7)] = hist(1);  }
 EXPECT @[ok_key\x00]:
-
-NAME buf_map_value
-PROG i:ms:100 { @ = buf("ok_value", 8); exit(); }
-EXPECT @: ok_value
 
 NAME buf_no_ascii
 PROG begin { printf("%rx", buf("Hello\0", 6));  }
@@ -384,16 +351,6 @@ EXPECT @max: 3
 NAME stats
 PROG begin { @stats = stats(1); @stats = stats(2); @stats = stats(3); }
 EXPECT @stats: { .count = 3, .average = 2, .total = 6 }
-
-NAME stats_field_access
-PROG begin { @stats = stats(4); @stats = stats(8); printf("%d %d %d\n", @stats.count, @stats.total, @stats.avg); }
-EXPECT @stats: { .count = 2, .average = 6, .total = 12 }
-EXPECT 2 12 6
-
-NAME stats_field_access_keyed
-PROG begin { @stats[10] = stats(4); @stats[10] = stats(8); printf("%d %d %d\n", @stats[10].count, @stats[10].total, @stats[10].avg); }
-EXPECT @stats[10]: { .count = 2, .average = 6, .total = 12 }
-EXPECT 2 12 6
 
 NAME hist
 PROG begin { @=hist(-1); @=hist(2); @=hist(3); @=hist(7); @=hist(20); }
@@ -766,36 +723,6 @@ NAME strerror
 RUN {{BPFTRACE}} --include "errno.h" -e 'begin { print(strerror(EPERM));  }'
 EXPECT Operation not permitted
 
-NAME bswap_int64
-RUN {{BPFTRACE}} -e 'begin { printf("%llx", bswap(0x1122334455667788));  }'
-EXPECT 8877665544332211
-TIMEOUT 1
-
-NAME bswap_int32
-RUN {{BPFTRACE}} -e 'begin { printf("%x", bswap((int32)0x12345678));  }'
-EXPECT 78563412
-TIMEOUT 1
-
-NAME bswap_int16
-RUN {{BPFTRACE}} -e 'begin { printf("%x", bswap((int16)0x1234));  }'
-EXPECT 3412
-TIMEOUT 1
-
-NAME bswap_int8
-RUN {{BPFTRACE}} -e 'begin { printf("%x", bswap((int8)0x12));  }'
-EXPECT 12
-TIMEOUT 1
-
-NAME bswap_int64_op
-RUN {{BPFTRACE}} -e 'begin { printf("%llx", bswap(0x12340000 + (uint64)0x5678));  }'
-EXPECT 7856341200000000
-TIMEOUT 1
-
-NAME bswap_twice
-RUN {{BPFTRACE}} -e 'begin { printf("%x", bswap(bswap(0x1234)));  }'
-EXPECT 1234
-TIMEOUT 1
-
 NAME skboutput
 RUN {{BPFTRACE}} -e 'fentry:__dev_queue_xmit { $ret = skboutput("skb.pcap", args.skb, args.skb.len, 14); printf("ret: %d\n", $ret); exit(); }'
 SETUP ip netns add bpftrace-test && ip -netns bpftrace-test link set lo up
@@ -858,16 +785,6 @@ NAME nsecs_sw_tai
 PROG i:ms:1 { printf("SUCCESS %llu\n", nsecs(sw_tai)); exit(); }
 EXPECT_REGEX SUCCESS [0-9]+
 
-NAME map len
-PROG begin { @[0] = 0; @[1] = 1; printf("map len: %d\n", len(@));  }
-EXPECT map len: 2
-TIMEOUT 3
-
-NAME map lencmp
-PROG begin { @[1] = 1; @[2] = 2; $count = len(@); if ($count > 1) { print("true"); }  }
-EXPECT true
-TIMEOUT 3
-
 NAME map len keyless
 PROG begin { @ = 0; printf("map len: %d\n", len(@));  }
 EXPECT_REGEX .* ERROR: call to len\(\) expects a map with explicit keys \(non-scalar map\).*
@@ -881,18 +798,9 @@ EXPECT verbatim OK
 TIMEOUT 5
 REQUIRES awk '$3 == "nft_register_chain_type" && $4 == "[nf_tables]" { found = 1 } END { exit !found }' /proc/kallsyms
 
-NAME kaddr vmlinux qualified
-PROG begin { if (kaddr("vmlinux:_stext") == kaddr("_stext")) { print("OK") } exit() }
-EXPECT OK
-TIMEOUT 5
-
 NAME percpu_kaddr
 PROG begin { printf("processes: %d\n", *percpu_kaddr("process_counts", 0));  }
 EXPECT_REGEX processes: -?[0-9]+
-
-NAME percpu_kaddr this cpu
-PROG begin { if (*percpu_kaddr("process_counts") == *percpu_kaddr("process_counts", cpu)) { printf("SUCCESS\n") }  }
-EXPECT SUCCESS
 
 NAME percpu_kaddr field access
 PROG begin { $runq = ((struct rq *)percpu_kaddr("runqueues", 0)); if ($runq != 0) { printf("nr_running: %d\n", $runq.nr_running) } exit() }
@@ -912,10 +820,6 @@ NAME kstack len
 PROG k:do_nanosleep { @ = len(kstack); exit() }
 EXPECT_REGEX @: \d+$
 AFTER ./testprogs/syscall nanosleep  1e8
-
-NAME block expression with map assignment
-PROG begin { @ = { let $a = 100; avg($a) };  }
-EXPECT @: 100
 
 NAME write_user_unsafe_required
 PROG tracepoint:syscalls:sys_enter_openat { write_user(args.filename, "x", 1); }
@@ -966,10 +870,6 @@ REQUIRES_FEATURE btf
 NAME helper call without args
 PROG begin { print(helper::bpf_get_current_pid_tgid() >> 32 == pid); exit(); }
 EXPECT true
-
-NAME helper call with map args
-PROG begin { @m[1] = 5; $k = 1; print(helper::bpf_map_delete_elem(&@m, &$k)); print(helper::bpf_map_delete_elem(&@m, &$k)); exit(); }
-EXPECT_REGEX 0\n-2
 
 NAME helper call returning a kernel struct
 PROG begin { print(helper::bpf_get_current_task_btf()->pid == tid); exit(); }

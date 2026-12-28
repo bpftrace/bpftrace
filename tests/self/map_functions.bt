@@ -128,3 +128,29 @@ test:delete_deprecated
   }
 }
 
+test:map_len
+{
+  @map_len[0] = 0;
+  @map_len[1] = 1;
+  if (len(@map_len) != 2) {
+    return 1;
+  }
+
+  $count = len(@map_len);
+  if (!($count > 1)) {
+    return 1;
+  }
+}
+
+test:helper_call_with_map_args
+{
+  @helper_call_with_map_args[1] = 5;
+  $key = 1;
+  if (helper::bpf_map_delete_elem(&@helper_call_with_map_args, &$key) != 0) {
+    return 1;
+  }
+  if (helper::bpf_map_delete_elem(&@helper_call_with_map_args, &$key) != (-2)) {
+    return 1;
+  }
+}
+

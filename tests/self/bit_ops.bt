@@ -29,3 +29,76 @@ test:is_big_endian
     return 1;
   }
 }
+
+test:bswap_int64
+{
+  @bswap_int64_x = (uint64)0x1122334455667788;
+  @bswap_int64_y = bswap(@bswap_int64_x);
+  if (@bswap_int64_y != 0x8877665544332211) {
+    return 1;
+  }
+  if (sizeof(bswap(@bswap_int64_x)) != 8) {
+    return 1;
+  }
+}
+
+test:bswap_int32
+{
+  @bswap_int32_x = (int32)0x12345678;
+  @bswap_int32_y = bswap(@bswap_int32_x);
+  if (@bswap_int32_y != 0x78563412) {
+    return 1;
+  }
+  if (sizeof(bswap(@bswap_int32_x)) != 4) {
+    return 1;
+  }
+
+  // The result is unsigned for every width, so check the top bit only here
+  @bswap_int32_x = (int32)0xff;
+  @bswap_int32_y = bswap(@bswap_int32_x);
+  if (@bswap_int32_y != 0xff000000) {
+    return 1;
+  }
+}
+
+test:bswap_int16
+{
+  @bswap_int16_x = (int16)0x1234;
+  @bswap_int16_y = bswap(@bswap_int16_x);
+  if (@bswap_int16_y != 0x3412) {
+    return 1;
+  }
+  if (sizeof(bswap(@bswap_int16_x)) != 2) {
+    return 1;
+  }
+}
+
+test:bswap_int8
+{
+  @bswap_int8_x = (int8)0x12;
+  @bswap_int8_y = bswap(@bswap_int8_x);
+  if (@bswap_int8_y != 0x12) {
+    return 1;
+  }
+  if (sizeof(bswap(@bswap_int8_x)) != 1) {
+    return 1;
+  }
+}
+
+test:bswap_int64_op
+{
+  @bswap_int64_op_x = (uint64)0x5678;
+  @bswap_int64_op_y = bswap(0x12340000 + @bswap_int64_op_x);
+  if (@bswap_int64_op_y != 0x7856341200000000) {
+    return 1;
+  }
+}
+
+test:bswap_twice
+{
+  @bswap_twice_x = (uint16)0x1234;
+  @bswap_twice_y = bswap(bswap(@bswap_twice_x));
+  if (@bswap_twice_y != 0x1234) {
+    return 1;
+  }
+}

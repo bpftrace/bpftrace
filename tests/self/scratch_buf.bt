@@ -1,0 +1,78 @@
+// Store everything in scratch buffers instead of on the BPF stack
+config = {
+  on_stack_limit = 0;
+}
+
+test:tuple_scratch_buf
+{
+  $a = (1, (2, "XXXX"));
+  if ($a != (1, (2, "XXXX"))) {
+    return 1;
+  }
+}
+
+test:map_val_scratch_buf
+{
+  @map_val_scratch_buf_x = 1;
+  @map_val_scratch_buf_y = @map_val_scratch_buf_x;
+  if (@map_val_scratch_buf_y != 1) {
+    return 1;
+  }
+}
+
+test:variable_scratch_buf
+{
+  $x = "XXXX";
+  $y = $x;
+  if ($y != "XXXX") {
+    return 1;
+  }
+}
+
+// Verify enough buffer space is allocated for same variable name in multiple scopes
+test:variable_for_loop_scratch_buf
+{
+  @variable_for_loop_scratch_buf[1] = 1;
+  for $kv : @variable_for_loop_scratch_buf {
+    $y = $kv;
+  }
+
+  $seen = false;
+  for $kv : @variable_for_loop_scratch_buf {
+    $y = $kv;
+    if ($y != (1, 1)) {
+      return 1;
+    }
+    $seen = true;
+  }
+  if (!$seen) {
+    return 1;
+  }
+}
+
+test:scalar_map_scratch_buf
+{
+  @scalar_map_scratch_buf = "xxxx";
+  if (@scalar_map_scratch_buf != "xxxx") {
+    return 1;
+  }
+}
+
+test:map_key_scratch_buf
+{
+  @map_key_scratch_buf[1, 2] = 1;
+  @map_key_scratch_buf[2, 1] = 2;
+  if (!delete(@map_key_scratch_buf, (1, 2))) {
+    return 1;
+  }
+  if delete(@map_key_scratch_buf, (1, 1)) {
+    return 1;
+  }
+  if (@map_key_scratch_buf[2, 1] != 2) {
+    return 1;
+  }
+  if (len(@map_key_scratch_buf) != 1) {
+    return 1;
+  }
+}
+
