@@ -95,3 +95,8 @@ EXPECT SUCCESS
 NAME has_cpid with child
 RUN {{BPFTRACE}} -e 'begin { if (has_cpid()) { printf("SUCCESS\n"); } exit(); }' -c './testprogs/syscall nanosleep 1e9'
 EXPECT SUCCESS
+
+NAME kernel_version matches uname
+RUN {{BPFTRACE}} -e 'begin { $v = kernel_version(); if ($v.major == $1 && $v.minor == $2 && $v.patch == $3) { print("MATCH"); } exit(); }' $(uname -r | grep -oE '^[0-9]+\.[0-9]+(\.[0-9]+)?' | awk -F. '{ print $1, $2, ($3 == "" ? 0 : $3) }')
+EXPECT MATCH
+TIMEOUT 5

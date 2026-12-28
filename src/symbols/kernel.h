@@ -6,6 +6,7 @@
 #include <optional>
 #include <set>
 #include <string>
+#include <string_view>
 #include <vector>
 
 #include "btf/btf.h"
@@ -16,6 +17,19 @@ namespace bpftrace::symbols {
 
 enum KernelVersionMethod { vDSO, UTS, File, None };
 uint32_t kernel_version(KernelVersionMethod method);
+
+struct KernelVersion {
+  uint64_t major;
+  uint64_t minor;
+  uint64_t patch;
+};
+
+// Parses the leading "major[.minor[.patch]]" of a kernel release string such
+// as "6.16.1-0_fbk5". Missing components are 0.
+std::optional<KernelVersion> parse_kernel_release(std::string_view release);
+
+// The version of the running kernel, parsed from uname(2)'s release.
+std::optional<KernelVersion> running_kernel_version();
 
 std::optional<std::string> find_vmlinux(util::Symbol *sym = nullptr);
 

@@ -126,6 +126,32 @@ TEST(utils, parse_kallsyms_line)
   EXPECT_FALSE(parse_kallsyms_line("ffffffff81000000 TT foo").has_value());
 }
 
+static void expect_kernel_release(const std::string &release,
+                                  uint64_t major,
+                                  uint64_t minor,
+                                  uint64_t patch)
+{
+  auto version = parse_kernel_release(release);
+  ASSERT_TRUE(version.has_value()) << release;
+  EXPECT_EQ(version->major, major) << release;
+  EXPECT_EQ(version->minor, minor) << release;
+  EXPECT_EQ(version->patch, patch) << release;
+}
+
+TEST(utils, parse_kernel_release)
+{
+  expect_kernel_release("6.16.1-0_fbk5_0_g0e127f210adc", 6, 16, 1);
+  expect_kernel_release("5.4.280", 5, 4, 280);
+  expect_kernel_release("6.8.0-rc1", 6, 8, 0);
+  expect_kernel_release("6.8-rc1", 6, 8, 0);
+  expect_kernel_release("6", 6, 0, 0);
+  expect_kernel_release("6.1.", 6, 1, 0);
+
+  EXPECT_FALSE(parse_kernel_release("").has_value());
+  EXPECT_FALSE(parse_kernel_release("garbage").has_value());
+  EXPECT_FALSE(parse_kernel_release(".6.1").has_value());
+}
+
 TEST(utils, parse_kallsyms_modules)
 {
   std::istringstream kallsyms("0000000000000000 A fixed_percpu_data\n"

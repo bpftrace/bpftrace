@@ -605,6 +605,30 @@ macro jiffies()
 // The address is resolved when the program is compiled and is then baked into
 // it, so a module which is unloaded and loaded again invalidates it.
 
+// :summary Returns the version of the running kernel.
+// :variant Record kernel_version()
+//
+// **compile time**
+//
+// Returns a `Record` with the `major`, `minor`, and `patch` numbers of the
+// running kernel, parsed from the kernel release string (`uname -r`). Missing
+// components are 0, e.g. `6.8-rc1` is 6.8.0.
+//
+// ```bpftrace
+// begin {
+//   $v = kernel_version();
+//   printf("%d.%d.%d\n", $v.major, $v.minor, $v.patch);
+// }
+// /*
+//  * Sample output:
+//  * 6.16.1
+//  */
+// ```
+macro kernel_version()
+{
+  __builtin_kernel_version
+}
+
 // :summary Marks a pointer as pointing to kernel address space.
 // :function kptr
 // :variant T * kptr(T * ptr)

@@ -44,6 +44,17 @@ test:abs_path_pass_absolute_path
   }
 }
 
+test:kernel_version
+{
+  $v = kernel_version();
+  if ($v.major < 5) {
+    return 1;
+  }
+  if comptime (kernel_version().major < 5) {
+    return 1;
+  }
+}
+
 test:arch
 {
   if (arch != "x86_64" &&

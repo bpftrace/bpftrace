@@ -719,6 +719,31 @@ The address is resolved when the program is compiled and is then baked into
 it, so a module which is unloaded and loaded again invalidates it.
 
 
+### kernel_version
+
+Returns the version of the running kernel.
+
+- `Record kernel_version()`
+- `Record kernel_version`
+
+**compile time**
+
+Returns a `Record` with the `major`, `minor`, and `patch` numbers of the
+running kernel, parsed from the kernel release string (`uname -r`). Missing
+components are 0, e.g. `6.8-rc1` is 6.8.0.
+
+```bpftrace
+begin {
+  $v = kernel_version();
+  printf("%d.%d.%d\n", $v.major, $v.minor, $v.patch);
+}
+/*
+ * Sample output:
+ * 6.16.1
+ */
+```
+
+
 ### kfunc_allowed
 
 Determine if a kfunc is supported for particular probe types.
