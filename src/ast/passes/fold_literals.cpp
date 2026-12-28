@@ -1,10 +1,15 @@
+#include <algorithm>
+#include <initializer_list>
 #include <optional>
 
 #include "ast/ast.h"
+#include "ast/comptime_builtins.h"
 #include "ast/passes/fold_literals.h"
 #include "ast/visitor.h"
+#include "bpffeature.h"
 #include "bpftrace.h"
 #include "log.h"
+#include "probe_types.h"
 #include "util/int_parser.h"
 
 namespace bpftrace::ast {
@@ -15,10 +20,12 @@ const auto FLOW_ERROR = "unable to fold literals due to overflow or underflow";
 
 class LiteralFolder : public Visitor<LiteralFolder, std::optional<Expression>> {
 public:
-  LiteralFolder(ASTContext &ast) : ast_(ast) {};
+  LiteralFolder(ASTContext &ast, BPFfeature &feature)
+      : ast_(ast), feature_(feature) {};
   LiteralFolder(ASTContext &ast, BPFtrace &bpftrace)
-      : ast_(ast), bpftrace_(std::ref(bpftrace)) {};
-
+      : ast_(ast),
+        bpftrace_(std::ref(bpftrace)),
+        feature_(*bpftrace.feature_) {};
   using Visitor<LiteralFolder, std::optional<Expression>>::visit;
 
   std::optional<Expression> visit(Unop &op);
@@ -48,9 +55,77 @@ private:
 
   ASTContext &ast_;
   std::optional<std::reference_wrapper<BPFtrace>> bpftrace_;
+  BPFfeature &feature_;
 
   Probe *probe_ = nullptr;
 };
+
+bool will_be_literal(const Expression &expr);
+
+// The folder would have already folded this if all the operands were literals,
+// so at least one has to be a compile-time builtin call.
+bool will_fold(std::initializer_list<const Expression *> operands)
+{
+  return std::ranges::all_of(
+             operands, [](const auto *e) { return will_be_literal(*e); }) &&
+         !std::ranges::all_of(operands,
+                              [](const auto *e) { return e->is_literal(); });
+}
+
+// Calls to compile-time builtins, e.g. `sizeof`, are treated as literals with
+// unknown values as that is what they fold to.
+bool will_be_literal(const Expression &expr)
+{
+  if (expr.is_literal() || expr.is<Sizeof>() || expr.is<Offsetof>() ||
+      expr.is<Typeinfo>()) {
+    return true;
+  }
+  if (const auto *call = expr.as<Call>()) {
+    return is_comptime_call(*call);
+  }
+  if (const auto *unop = expr.as<Unop>()) {
+    if (unop->op != Operator::MINUS && unop->op != Operator::LNOT &&
+        unop->op != Operator::BNOT) {
+      return false;
+    }
+    return will_fold({ &unop->expr });
+  }
+  if (const auto *binop = expr.as<Binop>()) {
+    return will_fold({ &binop->left, &binop->right });
+  }
+  if (const auto *if_expr = expr.as<IfExpr>()) {
+    if (if_expr->cond.is<Comptime>()) {
+      return false;
+    }
+    return will_fold({ &if_expr->cond, &if_expr->left, &if_expr->right });
+  }
+  if (const auto *acc = expr.as<FieldAccess>()) {
+    return will_fold({ &acc->expr });
+  }
+  if (const auto *acc = expr.as<TupleAccess>()) {
+    return will_fold({ &acc->expr });
+  }
+  if (const auto *acc = expr.as<ArrayAccess>()) {
+    return will_fold({ &acc->expr, &acc->indexpr });
+  }
+  if (const auto *comptime = expr.as<Comptime>()) {
+    return will_be_literal(comptime->expr);
+  }
+  if (const auto *block = expr.as<BlockExpr>()) {
+    return block->stmts.empty() && will_be_literal(block->expr);
+  }
+  if (const auto *tuple = expr.as<Tuple>()) {
+    return std::ranges::all_of(tuple->elems, [](const auto &e) {
+      return will_be_literal(e);
+    });
+  }
+  if (const auto *record = expr.as<Record>()) {
+    return std::ranges::all_of(record->elems, [](const auto *e) {
+      return will_be_literal(e->expr);
+    });
+  }
+  return false;
+}
 
 } // namespace
 
@@ -752,11 +827,19 @@ std::optional<Expression> LiteralFolder::visit(Call &call)
       }
     }
     return ast_.make_node<String>(call.loc, s);
-  } else {
-    Visitor<LiteralFolder, std::optional<Expression>>::visit(call);
   }
 
-  return std::nullopt;
+  Visitor<LiteralFolder, std::optional<Expression>>::visit(call);
+
+  if (!is_comptime_call(call) || call.vargs.size() != 1) {
+    return std::nullopt;
+  }
+
+  if (call.func == "__builtin_is_literal") {
+    return ast_.make_node<Boolean>(call.loc, will_be_literal(call.vargs.at(0)));
+  }
+
+  return eval_comptime_builtin(ast_, call, feature_, probe_);
 }
 
 std::optional<Expression> LiteralFolder::visit(Expression &expr)
@@ -921,15 +1004,9 @@ bool eval_bool(Expression expr)
   return false;
 }
 
-void fold(ASTContext &ast, Expression &expr)
+void fold(ASTContext &ast, BPFfeature &feature)
 {
-  LiteralFolder folder(ast);
-  folder.visit(expr);
-}
-
-void fold(ASTContext &ast)
-{
-  LiteralFolder folder(ast);
+  LiteralFolder folder(ast, feature);
   folder.visit(ast.root);
 }
 

@@ -10,6 +10,7 @@ target_link_libraries(ast_defs util)
 add_library(ast STATIC
   async_event_types.cpp
   codegen_helper.cpp
+  comptime_builtins.cpp
   diagnostic.cpp
   dibuilderbpf.cpp
   irbuilderbpf.cpp

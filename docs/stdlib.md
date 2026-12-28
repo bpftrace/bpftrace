@@ -615,6 +615,11 @@ Returns true if the passed expression is a literal, e.g. `1`, `true`, `"hello"`.
 
 - `bool is_literal(Expression expr)`
 
+Expressions that fold to a literal at compile time, such as `1 + 2`,
+`probetype()` or `sizeof($x) * 2`, are also considered literals. An
+`if comptime` whose condition depends on types, e.g. on `sizeof`, is not.
+
+
 ### is_ptr
 
 Determine whether the given expression is a pointer.

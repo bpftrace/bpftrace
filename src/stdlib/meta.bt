@@ -87,6 +87,10 @@ macro check_key(@map, key, func)
 
 // :summary Returns true if the passed expression is a literal, e.g. `1`, `true`, `"hello"`.
 // :variant bool is_literal(Expression expr)
+//
+// Expressions that fold to a literal at compile time, such as `1 + 2`,
+// `probetype()` or `sizeof($x) * 2`, are also considered literals. An
+// `if comptime` whose condition depends on types, e.g. on `sizeof`, is not.
 macro is_literal(expr)
 {
   __builtin_is_literal(expr)
