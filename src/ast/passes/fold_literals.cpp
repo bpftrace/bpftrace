@@ -630,6 +630,9 @@ std::optional<Expression> LiteralFolder::visit(IfExpr &if_expr)
     visit(comptime->expr);
     if (comptime->expr.is_literal()) {
       if (eval_bool(comptime->expr)) {
+        if (if_expr.is_short()) {
+          return comptime->expr;
+        }
         return if_expr.left;
       } else {
         return if_expr.right;
@@ -638,6 +641,10 @@ std::optional<Expression> LiteralFolder::visit(IfExpr &if_expr)
   } else {
     visit(if_expr.cond);
     if (if_expr.cond.is_literal()) {
+      // Keep the value, as the condition may be simplified to a boolean below.
+      if (if_expr.is_short()) {
+        if_expr.left = if_expr.cond;
+      }
       // If everything is a literal, we can still fold.
       if (if_expr.left.is_literal() && if_expr.right.is_literal()) {
         if (eval_bool(if_expr.cond)) {

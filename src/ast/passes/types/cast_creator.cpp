@@ -539,11 +539,16 @@ void CastCreator::visit(IfExpr &if_expr)
   visit(if_expr.right);
 
   const auto &result_type = type_map_.type(&if_expr);
-  const auto &left_type = type_map_.type(if_expr.left);
+  auto &left = if_expr.is_short() ? if_expr.cond : if_expr.left;
+  const auto &left_type = type_map_.type(left);
   const auto &right_type = type_map_.type(if_expr.right);
 
-  if (!left_type.IsNoneTy() && result_type != left_type) {
-    if (!cast_expression(if_expr.left, left_type, result_type)) {
+  // Casting a map aggregation would hide an invalid condition from the type
+  // checker, so leave the condition of `cond ?: right` as is in that case.
+  bool invalid_cond = if_expr.is_short() && left_type.IsCastableMapTy();
+
+  if (!left_type.IsNoneTy() && !invalid_cond && result_type != left_type) {
+    if (!cast_expression(left, left_type, result_type)) {
       LOG(BUG) << "IfExpr left should be castable";
     }
   }

@@ -660,6 +660,15 @@ Buffer Formatter::visit(IfExpr& if_expr)
   std::optional<Buffer> final_else;
   size_t total_width = 0;
 
+  if (if_expr.is_short()) {
+    auto cond = format(if_expr.cond, metadata, max_width);
+    auto right = format(if_expr.right, metadata, max_width - 3);
+    bool split = cond.width() + right.width() + 4 > max_width;
+    auto buffer = Buffer().append(std::move(cond));
+    buffer = split ? buffer.line_break().text("?: ") : buffer.text(" ?: ");
+    return buffer.append(std::move(right), 0, !if_expr.right.is<BlockExpr>());
+  }
+
   // Check if this is a ternary expression. You could technically
   // technically have a ternary expression using blocks, but we prefer
   // to convert that to a full if expression.

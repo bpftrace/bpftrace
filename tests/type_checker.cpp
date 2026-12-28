@@ -374,6 +374,17 @@ TEST_F(TypeCheckerTest, if_statements)
   test("kprobe:f { if((int32)pid) { 123 } }");
 }
 
+TEST_F(TypeCheckerTest, ternary_empty_second_operand)
+{
+  test("begin { $a = pid ?: 1; }");
+  test("begin { $a = curtask ?: (struct task_struct *)0; }");
+  test("begin { @c = count(); $a = @c ?: 1; }", Error{ R"(
+stdin:1:28-35: ERROR: Invalid condition: count_t
+begin { @c = count(); $a = @c ?: 1; }
+                           ~~~~~~~
+)" });
+}
+
 TEST_F(TypeCheckerTest, predicate_expressions)
 {
   test("kprobe:f / 999 / { 123 }");
