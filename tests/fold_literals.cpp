@@ -262,6 +262,9 @@ TEST(fold_literals, minus)
   test_error("10-9223372036854775819", "underflow");
   test_error("0x7fffffffffffffff - (-1)", "overflow"); // Coerced to signed
   test_error("0xffffffffffffffff - (-1)", "overflow");
+  test("-1 - (-0x8000000000000000)", Integer(9223372036854775807));
+  test_error("0 - (-0x8000000000000000)", "overflow");
+  test_error("1 - (-0x8000000000000000)", "overflow");
   test_error("0 - 0xffffffffffffffff", "underflow");
 
   test("false - false", Boolean(false));
@@ -309,6 +312,9 @@ TEST(fold_literals, divide)
   test("0xffffffffffffffff / 0x10", Integer(1152921504606846975));
   test("0x7fffffffffffffff / 0xff", Integer(36170086419038336));
   test("0x8000000000000000 / 0xff", Integer(36170086419038336));
+  test("-0x8000000000000000 / -1", Integer(9223372036854775808ULL));
+  test("-0x7fffffffffffffff / -1", Integer(9223372036854775807));
+  test("5 / -1", NegativeInteger(-5));
   test("9223372036854775807 / 1", Integer(9223372036854775807));
   test("9223372036854775808 / 2", Integer(4611686018427387904));
   test("0xffffffffffffffff / 1", Integer(18446744073709551615ULL));
@@ -333,6 +339,8 @@ TEST(fold_literals, mod)
   test("0xffffffffffffffff % 0x10", Integer(15));
   test("0x7fffffffffffffff % 0xff", Integer(127));
   test("0x8000000000000000 % 0xff", Integer(128));
+  test("-0x8000000000000000 % -1", Integer(0));
+  test("5 % -1", Integer(0));
   test_error("123 % 0", "unable to fold");
   test_error("-123 % 0", "unable to fold");
 

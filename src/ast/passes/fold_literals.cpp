@@ -304,8 +304,8 @@ static std::optional<std::variant<uint64_t, int64_t>> eval_binop(T left,
         if (right == 0) {
           return clamp(left);
         } else {
-          if (left > 0 && right < 0 &&
-              std::numeric_limits<int64_t>::max() - left < -right) {
+          if (left >= 0 && right < 0 &&
+              std::numeric_limits<int64_t>::max() + right < left) {
             return std::nullopt;
           } else if (left < 0 && right > 0 &&
                      std::numeric_limits<int64_t>::min() - left > -right) {
@@ -336,10 +336,23 @@ static std::optional<std::variant<uint64_t, int64_t>> eval_binop(T left,
       if (right == 0) {
         return std::nullopt;
       }
+      if constexpr (std::is_same_v<T, int64_t>) {
+        // The minimum value has no positive counterpart, so dividing it by -1
+        // traps. Multiplying gives the same result and handles this case.
+        if (right == -1) {
+          return eval_binop(left, right, Operator::MUL);
+        }
+      }
       return clamp(left / right);
     case Operator::MOD:
       if (right == 0) {
         return std::nullopt;
+      }
+      if constexpr (std::is_same_v<T, int64_t>) {
+        // As above, this traps for the minimum value.
+        if (right == -1) {
+          return static_cast<uint64_t>(0);
+        }
       }
       return clamp(left % right);
     case Operator::BAND:
