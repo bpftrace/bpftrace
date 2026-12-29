@@ -70,7 +70,7 @@ private:
   void check_variable_decls();
   std::vector<Scope> scope_stack_;
   std::map<Scope, std::map<std::string, VarInfo>> variables_;
-  uint32_t meta_depth_ = 0; // sizeof, offsetof, typeof, typeinfo
+  uint32_t meta_depth_ = 0; // sizeof, offsetof, has_field, typeof, typeinfo
 };
 
 VarInfo *VariablePreCheck::find_variable(const std::string &name)
@@ -255,6 +255,7 @@ const std::map<std::string, nargs_spec> CALL_NARGS = {
   { "errorf",         { .min_args=1, .max_args=128 } },
   { "exit",           { .min_args=0, .max_args=1 } },
   { "fail",           { .min_args=1, .max_args=128 } },
+  { "has_field",      { .min_args=2, .max_args=2 } },
   { "hist",           { .min_args=3, .max_args=4 } },
   { "join",           { .min_args=1, .max_args=2 } },
   { "kaddr",          { .min_args=1, .max_args=1 } },
@@ -327,6 +328,10 @@ void MapCheck::visit(Call &call)
     }
     if (call.func == "offsetof") {
       AssignMapDisallowed<"offsetof">().visit(call.vargs);
+      return;
+    }
+    if (call.func == "has_field") {
+      AssignMapDisallowed<"has_field">().visit(call.vargs);
       return;
     }
   }

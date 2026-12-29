@@ -400,6 +400,9 @@ private:
   void add_offsetof_rule(Call &call,
                          Typeof &typeof,
                          const FieldPath &field_path);
+  void add_has_field_rule(Call &call,
+                          Typeof &typeof,
+                          const FieldPath &field_path);
   bool check_offsetof_type(Call &call,
                            const FieldPath &field_path,
                            SizedType c_type,
@@ -1027,6 +1030,12 @@ void TypeRuleCollector::visit(Call &call)
         LOG(BUG) << "Expected a field path argument for offsetof";
       }
       add_offsetof_rule(call, *type_arg->type_of, *field_path);
+    } else if (call.func == "has_field") {
+      auto *field_path = call.vargs.at(1).as<FieldPath>();
+      if (!field_path) {
+        LOG(BUG) << "Expected a field path argument for has_field";
+      }
+      add_has_field_rule(call, *type_arg->type_of, *field_path);
     }
     return;
   }
@@ -1986,6 +1995,38 @@ void TypeRuleCollector::add_offsetof_rule(Call &call,
           return CreateNone();
         }
         return CreateUInt8();
+      },
+  });
+}
+
+void TypeRuleCollector::add_has_field_rule(Call &call,
+                                           Typeof &typeof,
+                                           const FieldPath &field_path)
+{
+  auto *probe = probe_;
+  resolver_.add_type_rule({
+      .output = &call,
+      .inputs = { &typeof },
+      .resolve = [this, &call, &field_path, probe](
+                     const std::vector<SizedType> &inputs) -> SizedType {
+        // Load the fields along the path so AstTransformer can check them.
+        auto type = inputs[0];
+        for (const auto &field : field_path.fields) {
+          if (!resolve_external_type(type, call)) {
+            return CreateNone();
+          }
+          while (type.IsPtrTy()) {
+            type = type.GetPointeeTy();
+          }
+          resolve_fields(type, probe);
+          bool is_struct = type.IsRecordTy() ||
+                           (type.IsCTypeTy() && type.GetStruct());
+          if (!is_struct || !type.HasField(field)) {
+            break;
+          }
+          type = type.GetField(field).type;
+        }
+        return CreateBool();
       },
   });
 }

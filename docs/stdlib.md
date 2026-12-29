@@ -539,6 +539,21 @@ Returns whether a child process ID is available.
 - `bool has_cpid()`
 - `bool has_cpid`
 
+### has_field
+
+Returns whether a type has a field.
+
+- `bool has_field(STRUCT, FIELD[.SUBFIELD])`
+- `bool has_field(EXPRESSION, FIELD[.SUBFIELD])`
+
+**compile time**
+
+Accepts similar arguments as `offsetof` but returns `false` instead of
+failing when a field doesn't exist. Works with structs, unions, and records.
+Pointers are followed, like field access, so `has_field(args.file, f_path)`
+works when `args.file` is a `struct file *`. The expression is not evaluated.
+
+
 ### has_key
 
 Returns whether a map contains a specified key.
@@ -1784,7 +1799,7 @@ This is a special builtin that can only be used in the following contexts:
 - variable declarations e.g. `let $a: typeof($b);`
 - cast expressions e.g. `$a = (typeof($b))2;`
 - macro expansion calls to pass a type parameter e.g. `my_macro(typeof(uint64 *));`
-- type accepting builtins: `sizeof`, `offsetof`, `typeinfo`
+- type accepting builtins: `sizeof`, `offsetof`, `has_field`, `typeinfo`
 
 This builtin evaluates to the static type of either the parsed TYPE or the raw EXPRESSION parameter.
 

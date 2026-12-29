@@ -4892,6 +4892,81 @@ stdin:1:22-47: ERROR: Unable to resolve comptime expression
 )" });
 }
 
+TEST_F(TypeCheckerTest, has_field)
+{
+  test(R"(begin { $r = (a = 1, b = "x"); static_assert(has_field($r, a)); })");
+  test(R"(begin { $r = (a = 1, b = "x"); static_assert(!has_field($r, c)); })");
+  test(R"(begin { static_assert(has_field((a = (b = 1)), a.b)); })");
+  test(R"(begin { static_assert(!has_field((a = (b = 1)), a.c)); })");
+  test(R"(struct Foo { int a; int b; }
+begin { static_assert(has_field(struct Foo, b)); })");
+  test(R"(struct Foo { int a; int b; }
+begin { static_assert(!has_field(struct Foo, c)); })");
+  test(R"(struct Foo { int a; int b; }
+begin { static_assert(has_field(typeof(struct Foo), a)); })");
+  test(R"(union Foo { int a; char b; }
+begin {
+  static_assert(has_field(union Foo, a));
+  static_assert(has_field(union Foo, b));
+  static_assert(!has_field(union Foo, c));
+})");
+  test(R"(struct Foo { union { int a; int b; }; int c; }
+begin {
+  static_assert(has_field(struct Foo, a));
+  static_assert(has_field(struct Foo, b));
+  static_assert(!has_field(struct Foo, d));
+})");
+  test(R"(struct Bar { int x; } struct Foo { struct Bar bar; struct Bar *pbar; }
+begin {
+  static_assert(has_field(struct Foo, bar.x));
+  static_assert(has_field(struct Foo, pbar.x));
+  static_assert(!has_field(struct Foo, bar.y));
+  static_assert(!has_field(struct Foo, bar.x.y));
+})");
+  test(R"(struct Foo { int a; }
+begin { $x = (struct Foo *)0; static_assert(has_field($x, a)); })");
+  test(R"(struct Foo { int a; }
+begin { $x = (struct Foo *)0; static_assert(has_field(*$x, a)); })");
+  test(R"(begin { static_assert(!has_field(1, a)); })");
+  test(R"(begin { static_assert(!has_field((1, 2), a)); })");
+  test(R"(begin { static_assert(!has_field("abc", a)); })");
+  test(R"(begin { $r = (a = 1); print(has_field($r, a)); })");
+  test(
+      R"(begin { $r = (a = 1); static_assert(is_literal(has_field($r, a))); })");
+  test(R"(macro f(x, field) { has_field(x, field) }
+begin { $r = (a = 1); static_assert(f($r, a)); })");
+  test(R"(begin { let $r; static_assert(has_field($r, a)); $r = (a = 1); })");
+
+  // Untaken branches that access a missing field are pruned.
+  test(
+      R"(begin { $r = (a = 1); if comptime has_field($r, b) { print($r.b); } })");
+  test(R"(struct Foo { int a; }
+begin { $x = (struct Foo *)0; if comptime has_field($x, b) { print($x->b); } else { print($x->a); } })");
+
+  test(R"(begin { print(has_field(struct DoesNotExist, a)); })", Error{ R"(
+stdin:1:25-44: ERROR: Cannot resolve unknown type "struct DoesNotExist"
+begin { print(has_field(struct DoesNotExist, a)); }
+                        ~~~~~~~~~~~~~~~~~~~
+)" });
+  test(R"(begin { print(has_field(curtask, mm)); })", Error{ R"(
+stdin:1:25-32: ERROR: Unknown identifier: 'curtask'
+begin { print(has_field(curtask, mm)); }
+                        ~~~~~~~
+)" });
+}
+
+TEST_F(TypeCheckerBTFTest, has_field)
+{
+  test(R"(fentry:func_1 { static_assert(has_field(args.foo4, pgid)); })");
+  test(R"(fentry:func_1 { static_assert(!has_field(args.foo4, nope)); })");
+  test(R"(fentry:func_1 { static_assert(has_field(args.foo3, foo1.a)); })");
+  test(R"(fentry:func_1 { static_assert(!has_field(args.foo3, foo1.nope)); })");
+  test(
+      R"(fentry:func_1 { if comptime has_field(args.foo4, nope) { print(args.foo4.nope); } })");
+  test(R"(begin { static_assert(has_field(struct Foo4, pid)); })");
+  test(R"(begin { static_assert(!has_field(struct Foo4, nope)); })");
+}
+
 TEST_F(TypeCheckerTest, typeinfo_if_comptime)
 {
   // We should be able to selectively analyze specific branches. Only the

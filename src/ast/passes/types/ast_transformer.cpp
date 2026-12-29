@@ -230,6 +230,26 @@ std::optional<Expression> AstTransformer::visit(Call &call)
     return ast_.make_node<Integer>(Location(call.loc), offset);
   }
 
+  if (call.func == "has_field") {
+    auto *field_path = call.vargs.at(1).as<FieldPath>();
+    if (!field_path) {
+      return std::nullopt;
+    }
+    SizedType c_type = type;
+    for (const auto &field : field_path->fields) {
+      while (c_type.IsPtrTy()) {
+        c_type = c_type.GetPointeeTy();
+      }
+      bool is_struct = c_type.IsRecordTy() ||
+                       (c_type.IsCTypeTy() && c_type.GetStruct());
+      if (!is_struct || !c_type.HasField(field)) {
+        return ast_.make_node<Boolean>(Location(call.loc), false);
+      }
+      c_type = c_type.GetField(field).type;
+    }
+    return ast_.make_node<Boolean>(Location(call.loc), true);
+  }
+
   if (call.func == "typeinfo") {
     // We currently lack a globally-unique enumeration of types. For
     // simplicity, just use the type string with a placeholder identifier.

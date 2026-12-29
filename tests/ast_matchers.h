@@ -1395,6 +1395,18 @@ inline CallMatcher Offsetof(const Matcher<const ast::ParsedType&>& type,
   return Call("offsetof", { TypeArg(Typeof(type)), FieldPath(fields) });
 }
 
+inline CallMatcher HasField(const Matcher<const ast::Expression&>& expr,
+                            const std::vector<std::string>& fields)
+{
+  return Call("has_field", { TypeArg(Typeof(expr)), FieldPath(fields) });
+}
+
+inline CallMatcher HasField(const Matcher<const ast::ParsedType&>& type,
+                            const std::vector<std::string>& fields)
+{
+  return Call("has_field", { TypeArg(Typeof(type)), FieldPath(fields) });
+}
+
 class IdentifierMatcher
     : public NodeMatcher<IdentifierMatcher, ast::Identifier> {};
 
