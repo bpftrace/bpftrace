@@ -592,6 +592,13 @@ TEST(CallPreCheck, nargs)
   test("kprobe:f { @x = count(); zero(@x, 1); }",
        "zero() requires one argument (2 provided)");
 
+  // offsetof
+  test("struct Foo { int x; } kprobe:f { offsetof(struct Foo, x); }");
+  test("struct Foo { int x; } kprobe:f { offsetof(struct Foo); }",
+       "offsetof() requires 2 arguments (1 provided)");
+  test("struct Foo { int x; } kprobe:f { offsetof(struct Foo, x, 1); }",
+       "offsetof() requires 2 arguments (3 provided)");
+
   // sizeof
   test("kprobe:f { sizeof(uint64); }");
   test("kprobe:f { sizeof(uint64, 1); }",

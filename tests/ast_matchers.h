@@ -1370,51 +1370,29 @@ inline CallMatcher Sizeof(const Matcher<const ast::ParsedType&>& type)
   return Call("sizeof", { TypeArg(Typeof(type)) });
 }
 
-class OffsetofMatcher : public NodeMatcher<OffsetofMatcher, ast::Offsetof> {
+class FieldPathMatcher : public NodeMatcher<FieldPathMatcher, ast::FieldPath> {
 public:
-  OffsetofMatcher& WithExpr(const Matcher<const ast::Expression&>& expr_matcher)
+  FieldPathMatcher& WithFields(const std::vector<std::string>& fields)
   {
-    return Where([expr_matcher](const ast::Offsetof& node) {
-      if (!node.type_of ||
-          !std::holds_alternative<ast::Expression>(node.type_of->record)) {
-        node.addError() << "record is not an expression";
-        return false;
-      }
-      return MatchWith(node,
-                       expr_matcher,
-                       std::get<ast::Expression>(node.type_of->record));
-    });
-  }
-
-  OffsetofMatcher& WithType(const Matcher<const ast::ParsedType&>& type_matcher)
-  {
-    return Where([type_matcher](const ast::Offsetof& node) {
-      if (!node.type_of ||
-          !std::holds_alternative<ast::ParsedType*>(node.type_of->record)) {
-        node.addError() << "record is not a ParsedType";
-        return false;
-      }
-      const auto* type = std::get<ast::ParsedType*>(node.type_of->record);
-      return type && MatchWith(node, type_matcher, *type);
-    });
-  }
-
-  OffsetofMatcher& WithField(const std::vector<std::string>& field)
-  {
-    return Where(CheckField(&ast::Offsetof::field, field, "field path"));
+    return Where(CheckField(&ast::FieldPath::fields, fields, "field path"));
   }
 };
 
-inline OffsetofMatcher Offsetof(const Matcher<const ast::Expression&>& expr,
-                                const std::vector<std::string>& field)
+inline FieldPathMatcher FieldPath(const std::vector<std::string>& fields)
 {
-  return OffsetofMatcher().WithExpr(expr).WithField(field);
+  return FieldPathMatcher().WithFields(fields);
 }
 
-inline OffsetofMatcher Offsetof(const Matcher<const ast::ParsedType&>& type,
-                                const std::vector<std::string>& field)
+inline CallMatcher Offsetof(const Matcher<const ast::Expression&>& expr,
+                            const std::vector<std::string>& fields)
 {
-  return OffsetofMatcher().WithType(type).WithField(field);
+  return Call("offsetof", { TypeArg(Typeof(expr)), FieldPath(fields) });
+}
+
+inline CallMatcher Offsetof(const Matcher<const ast::ParsedType&>& type,
+                            const std::vector<std::string>& fields)
+{
+  return Call("offsetof", { TypeArg(Typeof(type)), FieldPath(fields) });
 }
 
 class IdentifierMatcher

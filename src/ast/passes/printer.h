@@ -79,7 +79,7 @@ public:
   Buffer visit(VariableAddr &var_addr);
   Buffer visit(AttachPoint &ap);
   Buffer visit(Call &call);
-  Buffer visit(Offsetof &ofof);
+  Buffer visit(FieldPath &field_path);
   Buffer visit(TypeArg &type_arg);
   Buffer visit(Typeof &typeof);
   Buffer visit(Comptime &comptime);

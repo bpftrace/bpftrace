@@ -662,7 +662,7 @@ Identifiers must match the following regular expression: `[_a-zA-Z][_a-zA-Z0-9]*
 
 ## Keywords
 
-`break`, `comptime`, `config`, `continue`, `else`, `for`, `if`, `import`, `let`, `macro`, `offsetof`, `return`, `unroll`, `while` (deprecated).
+`break`, `comptime`, `config`, `continue`, `else`, `for`, `if`, `import`, `let`, `macro`, `return`, `unroll`, `while` (deprecated).
 
 * `return` - The return keyword is used to exit the current probe. This differs from `exit()` in that it doesn’t exit bpftrace.
 

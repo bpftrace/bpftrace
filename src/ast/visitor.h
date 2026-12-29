@@ -77,13 +77,13 @@ public:
   {
     return visitImpl(call.vargs);
   }
-  R visit(Offsetof &ofof)
-  {
-    return visitImpl(ofof.type_of);
-  }
   R visit(TypeArg &type_arg)
   {
     return visitImpl(type_arg.type_of);
+  }
+  R visit([[maybe_unused]] FieldPath &field_path)
+  {
+    return default_value();
   }
   R visit(Typeof &typeof)
   {

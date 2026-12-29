@@ -180,35 +180,13 @@ std::vector<TypeArg *> variants<TypeArg>(ASTContext &c, SourceLocation l)
 }
 
 template <>
-std::vector<Offsetof *> variants<Offsetof>(ASTContext &c, SourceLocation l)
+std::vector<FieldPath *> variants<FieldPath>(ASTContext &c, SourceLocation l)
 {
-  std::vector<std::string> field1 = { "field" };
-  std::vector<std::string> field2 = { "other" };
-  std::vector<std::string> field3 = { "field", "nested" };
-  Expression expr = c.make_node<Variable>(l, std::string("$var"));
-  std::vector<std::string> field4 = { "member" };
-
-  auto *string = c.make_node<ParsedType>(l,
-                                         ParsedType::Kind::Identifier,
-                                         "string");
   return {
-    c.make_node<Offsetof>(
-        l,
-        c.make_node<Typeof>(
-            l,
-            c.make_node<ParsedType>(l, ParsedType::Kind::Identifier, "uint32")),
-        field1),
-    c.make_node<Offsetof>(
-        l,
-        c.make_node<Typeof>(
-            l,
-            c.make_node<ParsedType>(l, ParsedType::Kind::Identifier, "uint64")),
-        field2),
-    c.make_node<Offsetof>(
-        l,
-        c.make_node<Typeof>(l, c.make_node<ParsedType>(l, 64, string)),
-        field3),
-    c.make_node<Offsetof>(l, c.make_node<Typeof>(l, std::move(expr)), field4)
+    c.make_node<FieldPath>(l, std::vector<std::string>{ "field" }),
+    c.make_node<FieldPath>(l, std::vector<std::string>{ "other" }),
+    c.make_node<FieldPath>(l, std::vector<std::string>{ "field", "nested" }),
+    c.make_node<FieldPath>(l, std::vector<std::string>{ "nested", "field" }),
   };
 }
 
@@ -815,7 +793,7 @@ using TestTypes = ::testing::Types<Integer,
                                    Call,
                                    ParsedType,
                                    TypeArg,
-                                   Offsetof,
+                                   FieldPath,
                                    VariableAddr,
                                    MapAddr,
                                    Binop,

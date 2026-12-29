@@ -2134,7 +2134,7 @@ Expression Parser::parse_postfix(Expression expr, int begin_line, int begin_col)
 }
 
 // Primary expressions: atoms, calls, parenthesized/tuple/record exprs,
-// if-expressions, offsetof, comptime.
+// if-expressions, comptime.
 Expression Parser::parse_primary()
 {
   PARSE_TRACE("parse_primary, next='" << peek() << "'");
@@ -2186,18 +2186,6 @@ Expression Parser::parse_primary()
     auto *if_node = ctx_.make_node<IfExpr>(
         loc, std::move(cond), then_block, std::move(else_expr));
     return { if_node };
-  }
-
-  // offsetof(type_or_expr, field.field...)
-  if (match("offsetof")) {
-    expect('(');
-    auto *typeof_node = parse_type_annotation();
-    expect(',');
-    auto fields = parse_field_access();
-    expect(')');
-    auto loc = make_loc(begin_line, begin_col, line_, col_);
-    auto *o = ctx_.make_node<Offsetof>(loc, typeof_node, std::move(fields));
-    return { o };
   }
 
   // comptime expr
@@ -2577,7 +2565,16 @@ Expression Parser::parse_call_expression(const std::string &name,
       add_expr_or_type_arg();
     }
     while (match(',')) {
-      add_expr_or_type_arg();
+      if (args.size() == 1 && ns == Call::Namespace::Default &&
+          is_field_path_func(name)) {
+        consume_layout();
+        auto [begin_line, begin_col] = get_current_line_col();
+        auto fields = parse_field_access();
+        auto loc = make_loc(begin_line, begin_col, line_, col_);
+        args.emplace_back(ctx_.make_node<FieldPath>(loc, std::move(fields)));
+      } else {
+        add_expr_or_type_arg();
+      }
     }
   }
 
