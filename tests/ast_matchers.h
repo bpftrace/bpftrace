@@ -798,20 +798,9 @@ inline TypeofMatcher Typeof(const Matcher<const ast::ParsedType&>& type_matcher)
   return TypeofMatcher().WithType(type_matcher);
 }
 
-class TypeinfoMatcher : public NodeMatcher<TypeinfoMatcher, ast::Typeinfo> {
-public:
-  TypeinfoMatcher& WithTypeOf(const Matcher<const ast::Typeof&>& typeof_matcher)
-  {
-    return Where([typeof_matcher](const ast::Typeinfo& node) {
-      return MatchWith(node, typeof_matcher, *node.typeof);
-    });
-  }
-};
-
-inline TypeinfoMatcher Typeinfo(
-    const Matcher<const ast::Typeof&>& typeof_matcher)
+inline CallMatcher Typeinfo(const Matcher<const ast::Typeof&>& typeof_matcher)
 {
-  return TypeinfoMatcher().WithTypeOf(typeof_matcher);
+  return Call("typeinfo", { TypeArg(typeof_matcher) });
 }
 
 class ComptimeMatcher : public NodeMatcher<ComptimeMatcher, ast::Comptime> {};
@@ -1371,44 +1360,14 @@ inline UnrollMatcher Unroll(
   return UnrollMatcher().WithExpr(expr).WithStatements(statements);
 }
 
-class SizeofMatcher : public NodeMatcher<SizeofMatcher, ast::Sizeof> {
-public:
-  SizeofMatcher& WithExpr(const Matcher<const ast::Expression&>& expr_matcher)
-  {
-    return Where([expr_matcher](const ast::Sizeof& node) {
-      if (!node.type_of ||
-          !std::holds_alternative<ast::Expression>(node.type_of->record)) {
-        node.addError() << "record is not an expression";
-        return false;
-      }
-      return MatchWith(node,
-                       expr_matcher,
-                       std::get<ast::Expression>(node.type_of->record));
-    });
-  }
-
-  SizeofMatcher& WithType(const Matcher<const ast::ParsedType&>& type_matcher)
-  {
-    return Where([type_matcher](const ast::Sizeof& node) {
-      if (!node.type_of ||
-          !std::holds_alternative<ast::ParsedType*>(node.type_of->record)) {
-        node.addError() << "record is not a ParsedType";
-        return false;
-      }
-      const auto* type = std::get<ast::ParsedType*>(node.type_of->record);
-      return type && MatchWith(node, type_matcher, *type);
-    });
-  }
-};
-
-inline SizeofMatcher Sizeof(const Matcher<const ast::Expression&>& expr)
+inline CallMatcher Sizeof(const Matcher<const ast::Expression&>& expr)
 {
-  return SizeofMatcher().WithExpr(expr);
+  return Call("sizeof", { TypeArg(Typeof(expr)) });
 }
 
-inline SizeofMatcher Sizeof(const Matcher<const ast::ParsedType&>& type)
+inline CallMatcher Sizeof(const Matcher<const ast::ParsedType&>& type)
 {
-  return SizeofMatcher().WithType(type);
+  return Call("sizeof", { TypeArg(Typeof(type)) });
 }
 
 class OffsetofMatcher : public NodeMatcher<OffsetofMatcher, ast::Offsetof> {

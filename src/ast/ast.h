@@ -181,7 +181,6 @@ class Builtin;
 class ParsedType;
 class TypeArg;
 class Call;
-class Sizeof;
 class Offsetof;
 class Map;
 class Variable;
@@ -197,7 +196,6 @@ class Cast;
 class Tuple;
 class IfExpr;
 class BlockExpr;
-class Typeinfo;
 class Comptime;
 class Record;
 
@@ -211,7 +209,6 @@ class Expression : public VariantNode<Integer,
                                       Identifier,
                                       Builtin,
                                       Call,
-                                      Sizeof,
                                       Offsetof,
                                       Map,
                                       Variable,
@@ -227,7 +224,6 @@ class Expression : public VariantNode<Integer,
                                       Tuple,
                                       IfExpr,
                                       BlockExpr,
-                                      Typeinfo,
                                       Comptime,
                                       Record,
                                       TypeArg> {
@@ -701,26 +697,6 @@ public:
   ExprOrType record;
 };
 
-class Sizeof : public Node {
-public:
-  explicit Sizeof(ASTContext &ctx, Location &&loc, Typeof *type_of)
-      : Node(ctx, std::move(loc)), type_of(type_of) {};
-  explicit Sizeof(ASTContext &ctx, const Location &loc, const Sizeof &other)
-      : Node(ctx, loc + other.loc),
-        type_of(clone(ctx, loc + other.loc, other.type_of)) {};
-
-  bool operator==(const Sizeof &other) const
-  {
-    return ptr_deref_equal(type_of, other.type_of);
-  }
-  std::strong_ordering operator<=>(const Sizeof &other) const
-  {
-    return ptr_deref_compare(type_of, other.type_of);
-  }
-
-  Typeof *type_of = nullptr;
-};
-
 class Offsetof : public Node {
 public:
   explicit Offsetof(ASTContext &ctx,
@@ -784,26 +760,6 @@ public:
   }
 
   Typeof *type_of;
-};
-
-class Typeinfo : public Node {
-public:
-  explicit Typeinfo(ASTContext &ctx, Location &&loc, Typeof *typeof)
-      : Node(ctx, std::move(loc)), typeof(typeof) {};
-  explicit Typeinfo(ASTContext &ctx, const Location &loc, const Typeinfo &other)
-      : Node(ctx, loc + other.loc),
-        typeof(clone(ctx, loc + other.loc, other.typeof)) {};
-
-  bool operator==(const Typeinfo &other) const
-  {
-    return ptr_deref_equal(typeof, other.typeof);
-  }
-  std::strong_ordering operator<=>(const Typeinfo &other) const
-  {
-    return ptr_deref_compare(typeof, other.typeof);
-  }
-
-  Typeof *typeof = nullptr;
 };
 
 class Comptime : public Node {

@@ -5,6 +5,7 @@
 #include <variant>
 
 #include "ast/ast.h"
+#include "ast/helpers.h"
 #include "ast/passes/printer.h"
 #include "ast/passes/types/type_map.h"
 #include "types.h"
@@ -237,9 +238,8 @@ static bool is_primitive(const Expression& expr)
   if (expr.is<Integer>() || expr.is<NegativeInteger>() || expr.is<String>() ||
       expr.is<Boolean>() || expr.is<PositionalParameter>() ||
       expr.is<PositionalParameterCount>() || expr.is<None>() ||
-      expr.is<Identifier>() || expr.is<Builtin>() || expr.is<Sizeof>() ||
-      expr.is<Offsetof>() || expr.is<Typeinfo>() || expr.is<Variable>() ||
-      expr.is<ArrayAccess>() || expr.is<TupleAccess>() ||
+      expr.is<Identifier>() || expr.is<Builtin>() || expr.is<Offsetof>() ||
+      expr.is<Variable>() || expr.is<ArrayAccess>() || expr.is<TupleAccess>() ||
       expr.is<MapAccess>() || expr.is<Call>() || expr.is<Map>() ||
       expr.is<FieldAccess>()) {
     return true;
@@ -441,6 +441,15 @@ Buffer Formatter::visit(Call& call)
   std::string name = call.func;
   if (call.ns != Call::Namespace::Default) {
     name = std::string(Call::namespace_name(call.ns)) + "::" + name;
+  } else if (is_type_arg_func(call.func) && call.vargs.size() == 1) {
+    if (auto* type_arg = call.vargs.front().as<TypeArg>()) {
+      // N.B. Does not support splitting.
+      return Buffer()
+          .text(name + "(")
+          .append(format_type_arg(type_arg->type_of->record,
+                                  max_width - (name.size() + 2)))
+          .text(")");
+    }
   }
   auto args = format_list(
       call.vargs, ", ", metadata, max_width - (name.size() + 2), true);
@@ -514,15 +523,6 @@ Buffer Formatter::format_type_arg(ExprOrType& record, size_t max_width)
       record);
 }
 
-Buffer Formatter::visit(Sizeof& szof)
-{
-  // N.B. Does not support splitting.
-  return Buffer()
-      .text("sizeof(")
-      .append(format_type_arg(szof.type_of->record, max_width - 8))
-      .text(")");
-}
-
 Buffer Formatter::visit(Offsetof& ofof)
 {
   // N.B. Does not support splitting.
@@ -574,14 +574,6 @@ Buffer Formatter::visit(TypeArg& type_arg)
                      metadata,
                      max_width - 8,
                      true))
-      .text(")");
-}
-
-Buffer Formatter::visit(Typeinfo& typeinfo)
-{
-  return Buffer()
-      .text("typeinfo(")
-      .append(format_type_arg(typeinfo.typeof->record, max_width - 10))
       .text(")");
 }
 

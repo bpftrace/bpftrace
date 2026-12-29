@@ -79,11 +79,9 @@ public:
   Buffer visit(VariableAddr &var_addr);
   Buffer visit(AttachPoint &ap);
   Buffer visit(Call &call);
-  Buffer visit(Sizeof &szof);
   Buffer visit(Offsetof &ofof);
   Buffer visit(TypeArg &type_arg);
   Buffer visit(Typeof &typeof);
-  Buffer visit(Typeinfo &typeinfo);
   Buffer visit(Comptime &comptime);
   Buffer visit(MapDeclStatement &decl);
   Buffer visit(Map &map);

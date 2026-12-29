@@ -6,6 +6,7 @@
 #include "ast/ast.h"
 #include "ast/async_event_types.h"
 #include "ast/context.h"
+#include "ast/helpers.h"
 #include "ast/integer_types.h"
 #include "ast/passes/collect_nodes.h"
 #include "ast/passes/types/type_checker.h"
@@ -252,6 +253,14 @@ void TypeChecker::visit(Call &call)
 {
   for (auto &varg : call.vargs) {
     visit(varg);
+  }
+
+  if (call.ns == Call::Namespace::Default && is_type_arg_func(call.func)) {
+    auto *type_arg = call.vargs.at(0).as<TypeArg>();
+    if (type_arg && type_map_.type(type_arg->type_of).IsNoneTy()) {
+      call.addError() << call.func << "() cannot be applied to none type";
+    }
+    return;
   }
 
   if (call.is_kfunc()) {

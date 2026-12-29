@@ -61,9 +61,7 @@ public:
   void visit(For &f);
   void visit(Offsetof &offof);
   void visit(Probe &probe);
-  void visit(Sizeof &szof);
   void visit(Typeof &typeof_);
-  void visit(Typeinfo &typeinfo);
   void visit(VarDeclStatement &decl);
   void visit(Variable &var);
   void visit(VariableAddr &var_addr);
@@ -164,24 +162,10 @@ void VariablePreCheck::visit(Probe &probe)
   scope_stack_.pop_back();
 }
 
-void VariablePreCheck::visit(Sizeof &szof)
-{
-  meta_depth_++;
-  Visitor<VariablePreCheck>::visit(szof);
-  meta_depth_--;
-}
-
 void VariablePreCheck::visit(Typeof &typeof_)
 {
   meta_depth_++;
   Visitor<VariablePreCheck>::visit(typeof_);
-  meta_depth_--;
-}
-
-void VariablePreCheck::visit(Typeinfo &typeinfo)
-{
-  meta_depth_++;
-  Visitor<VariablePreCheck>::visit(typeinfo);
   meta_depth_--;
 }
 
@@ -311,6 +295,7 @@ const std::map<std::string, nargs_spec> CALL_NARGS = {
   { "tid",            { .min_args=0, .max_args=1 } },
   { "time",           { .min_args=0, .max_args=1 } },
   { "tseries",        { .min_args=5, .max_args=6 } },
+  { "typeinfo",       { .min_args=1, .max_args=1 } },
   { "unwatch",        { .min_args=1, .max_args=1 } },
   { "uptr",           { .min_args=1, .max_args=1 } },
   { "ustack",         { .min_args=0, .max_args=2 } },
@@ -337,8 +322,8 @@ public:
   explicit MapCheck() = default;
 
   using Visitor<MapCheck>::visit;
+  void visit(Call &call);
   void visit(Offsetof &offof);
-  void visit(Sizeof &szof);
   void visit(Typeof &typeof);
 };
 
@@ -347,9 +332,13 @@ void MapCheck::visit(Offsetof &offof)
   AssignMapDisallowed<"offsetof">().visit(offof.type_of->record);
 }
 
-void MapCheck::visit(Sizeof &szof)
+void MapCheck::visit(Call &call)
 {
-  AssignMapDisallowed<"sizeof">().visit(szof.type_of->record);
+  if (call.ns == Call::Namespace::Default && call.func == "sizeof") {
+    AssignMapDisallowed<"sizeof">().visit(call.vargs);
+    return;
+  }
+  Visitor<MapCheck>::visit(call);
 }
 
 void MapCheck::visit(Typeof &typeof)

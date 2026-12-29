@@ -5,6 +5,7 @@
 
 #include "ast/ast.h"
 #include "ast/context.h"
+#include "ast/helpers.h"
 #include "ast/passes/macro_expansion.h"
 #include "ast/visitor.h"
 #include "log.h"
@@ -186,7 +187,6 @@ public:
   void visit(VarDeclStatement &decl);
   void visit(Map &map);
   void visit(Expression &expr);
-  void visit(Sizeof &sizeof_node);
   void visit(Offsetof &offsetof_node);
   void visit(Typeof &typeof_node);
   void visit(TypeArg &type_arg);
@@ -404,11 +404,6 @@ void MacroExpander::visit_expr_or_type(ExprOrType &record)
           << std::get<ParsedType *>(record)->type_name() << "'";
     }
   }
-}
-
-void MacroExpander::visit(Sizeof &sizeof_node)
-{
-  visit(*sizeof_node.type_of);
 }
 
 void MacroExpander::visit(Offsetof &offsetof_node)
@@ -698,11 +693,30 @@ public:
   explicit TypeArgCheck(ASTContext &ast) : ast_(ast) {};
 
   using Visitor<TypeArgCheck>::visit;
+  void visit(Call &call);
   void visit(TypeArg &type_arg);
 
 private:
   ASTContext &ast_;
 };
+
+void TypeArgCheck::visit(Call &call)
+{
+  if (call.ns != Call::Namespace::Default || !is_type_arg_func(call.func) ||
+      call.vargs.empty()) {
+    Visitor<TypeArgCheck>::visit(call);
+    return;
+  }
+
+  if (auto *type_arg = call.vargs.front().as<TypeArg>()) {
+    Visitor<TypeArgCheck>::visit(*type_arg);
+  } else {
+    visit(call.vargs.front());
+  }
+  for (size_t i = 1; i < call.vargs.size(); ++i) {
+    visit(call.vargs.at(i));
+  }
+}
 
 void TypeArgCheck::visit(TypeArg &type_arg)
 {

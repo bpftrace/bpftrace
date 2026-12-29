@@ -3620,6 +3620,9 @@ TEST_F(TypeCheckerTest, sizeof_offsetof_typeof)
   test("begin { $x = (int64)1; sizeof(typeof($x)) }");
   test("struct Foo { int x; long l; } \
         begin { @x = offsetof(typeof(struct Foo), l); }");
+
+  test("begin { sizeof(exit()); }",
+       Error{ "ERROR: sizeof() cannot be applied to none type" });
 }
 
 TEST_F(TypeCheckerTest, string_size)
@@ -4900,6 +4903,10 @@ TEST_F(TypeCheckerTest, typeinfo_if_comptime)
       R"(kprobe:f { $x = "xyz"; if comptime (typeinfo($x) == typeinfo("abc")) { $x = "foo"; } else { $x = 2; } })");
   test(
       R"(kprobe:f { $x = 1; if comptime (typeinfo($x) != typeinfo(1)) { fail("only integers"); } })");
+  test(
+      R"(kprobe:f { $x = 1; if comptime (typeinfo({ if comptime (sizeof($x) > 0) { "abc" } else { 1 } }) != typeinfo("abc")) { fail("bad"); } })");
+  test(
+      R"(kprobe:f { $x = 1; if comptime (sizeof({ if comptime (sizeof($x) > 100) { (uint8)1 } else { (uint64)1 } }) != 8) { fail("bad"); } })");
   test(
       R"(kprobe:f { $x = 1; if comptime (typeinfo($x) == typeinfo(1)) { fail("no integers"); } })",
       Error{ R"(

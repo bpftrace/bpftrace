@@ -102,7 +102,7 @@ Unary      = "++" Unary | "--" Unary | "&" Unary
            | Postfix
 Postfix    = Primary ("." field | "->" field | "[" expr "]" | "++" | "--")*
 Primary    = "(" ParenExpr ")"
-           | "if" ... | "sizeof" ... | "offsetof" ... | "typeinfo" ...
+           | "if" ... | "offsetof" ...
            | "comptime" Unary
            | "{" Block "}"
            | Call | Builtin | Identifier
@@ -152,6 +152,11 @@ Records and casts use `try_parse_record` / `try_parse_cast_expr`.
 `try_parse_type_reference` handles type syntax: `int32`, `string[64]`, `struct foo *`, `void`, `bare_ident`, etc. It supports arrays (`type[N]`), pointers (`type *`), and composite type keywords (`struct`, `union`, `enum`).
 
 `parse_type_annotation` parses type annotations in `let` declarations and function signatures. It accepts either a type name directly or `typeof(...)`.
+
+Calls to builtins that accept a type (`sizeof`, `typeinfo`; see
+`is_type_arg_func`) are parsed as regular `Call` nodes whose first argument is
+parsed with `parse_type_annotation` and wrapped in a `TypeArg` node. Later
+passes treat `TypeArg` as an unevaluated, type-context argument.
 
 ## Comment and whitespace handling
 

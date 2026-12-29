@@ -44,7 +44,6 @@ public:
   using Visitor<UnstableFeature>::visit;
   void visit(StatementImport &imp);
   void visit(Call &call);
-  void visit(Typeinfo &typeinfo);
 
 private:
   BPFtrace &bpftrace_;
@@ -53,6 +52,7 @@ private:
 
   void check_unstable_tseries(Node &node);
   void check_unstable_dw_ustack(Node &node);
+  void check_unstable_typeinfo(Node &node);
 };
 
 } // namespace
@@ -85,14 +85,16 @@ void UnstableFeature::visit(Call &call)
     check_unstable_tseries(call);
   } else if (call.func == "dw_ustack") {
     check_unstable_dw_ustack(call);
+  } else if (call.func == "typeinfo") {
+    check_unstable_typeinfo(call);
   }
   Visitor<UnstableFeature>::visit(call.vargs);
 }
 
-void UnstableFeature::visit(Typeinfo &typeinfo)
+void UnstableFeature::check_unstable_typeinfo(Node &node)
 {
   if (bpftrace_.config_->unstable_typeinfo == ConfigUnstable::error) {
-    typeinfo.addError() << get_error(TYPEINFO, UNSTABLE_TYPEINFO);
+    node.addError() << get_error(TYPEINFO, UNSTABLE_TYPEINFO);
   } else if (bpftrace_.config_->unstable_typeinfo == ConfigUnstable::warn &&
              !warned_features.contains(UNSTABLE_TYPEINFO)) {
     LOG(WARNING) << get_warning(TYPEINFO, UNSTABLE_TYPEINFO);

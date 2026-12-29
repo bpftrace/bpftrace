@@ -16,7 +16,7 @@ namespace bpftrace::ast {
 bool is_comptime_builtin(std::string_view func);
 
 // Calls to builtins that are evaluated at compile time and always fold to a
-// literal, e.g. `__builtin_is_literal` or any of the builtins above.
+// literal, e.g. `__builtin_is_literal`, `sizeof` or any of the builtins above.
 bool is_comptime_call(const Call &call);
 
 // Returns nullopt if the call can't be evaluated (yet).

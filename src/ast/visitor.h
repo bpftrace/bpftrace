@@ -77,25 +77,17 @@ public:
   {
     return visitImpl(call.vargs);
   }
-  R visit(Sizeof &szof)
-  {
-    return visitImpl(szof.type_of);
-  }
   R visit(Offsetof &ofof)
   {
     return visitImpl(ofof.type_of);
   }
-  R visit([[maybe_unused]] TypeArg &type_arg)
+  R visit(TypeArg &type_arg)
   {
-    return default_value();
+    return visitImpl(type_arg.type_of);
   }
   R visit(Typeof &typeof)
   {
     return visitImpl(typeof.record);
-  }
-  R visit(Typeinfo &typeinfo)
-  {
-    return visitImpl(typeinfo.typeof);
   }
   R visit(Comptime &comptime)
   {
