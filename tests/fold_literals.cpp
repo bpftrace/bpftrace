@@ -470,6 +470,10 @@ TEST(fold_literals, logical)
   test("\"foo\" && true", Boolean(true));
   test("\"\" && true", Boolean(false));
   test("\"\" && false", Boolean(false));
+  test(R"("foo" && "bar")", Boolean(true));
+  test(R"("foo" && "")", Boolean(false));
+  test(R"("" && "bar")", Boolean(false));
+  test(R"("" && "")", Boolean(false));
   test("1 && true", Boolean(true));
   test("0 && true", Boolean(false));
   test("1 && false", Boolean(false));
@@ -488,6 +492,10 @@ TEST(fold_literals, logical)
   test("\"foo\" || true", Boolean(true));
   test("\"\" || true", Boolean(true));
   test("\"\" || false", Boolean(false));
+  test(R"("foo" || "bar")", Boolean(true));
+  test(R"("foo" || "")", Boolean(true));
+  test(R"("" || "bar")", Boolean(true));
+  test(R"("" || "")", Boolean(false));
   test("1 || true", Boolean(true));
   test("0 || true", Boolean(true));
   test("1 || false", Boolean(true));

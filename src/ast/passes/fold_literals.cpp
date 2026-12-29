@@ -579,11 +579,11 @@ std::optional<Expression> LiteralFolder::visit(Binop &op)
       case Operator::LAND:
         return ast_.make_node<Boolean>(op.loc,
                                        !str->value.empty() &&
-                                           rs->value.empty());
+                                           !rs->value.empty());
       case Operator::LOR:
         return ast_.make_node<Boolean>(op.loc,
                                        !str->value.empty() ||
-                                           rs->value.empty());
+                                           !rs->value.empty());
       case Operator::PLUS:
         return ast_.make_node<String>(op.loc, str->value + rs->value);
       default:
