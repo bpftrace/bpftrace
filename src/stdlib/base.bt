@@ -368,10 +368,7 @@ macro elapsed()
 //
 // `errorf()` formats and prints data (similar to [`printf`](#printf)) as an error message with the source location.
 //
-// ```bpftrace
-// BEGIN { errorf("Something bad with args: %d, %s", 10, "arg2"); }
-// // Prints: stdin:1:9-62: ERROR: Something bad with args: 10, arg2
-// ```
+// :example call:errorf
 
 // :summary Terminates bpftrace with an optional exit code.
 // :function exit
@@ -534,13 +531,7 @@ macro is_big_endian()
 //
 // This is equivalent to the kernel's `IS_ERR()` macro.
 //
-// ```bpftrace
-// fexit:do_filp_open {
-//   if (is_err(retval)) {
-//     printf("error: %ld\n", (int64)retval);
-//   }
-// }
-// ```
+// :example stdlib:is_err
 macro is_err(ptr)
 {
   ((int64)ptr) < 0 && ((int64)ptr) >= (-4095)
@@ -680,13 +671,7 @@ macro jiffies()
 //
 // The `ksym_t` type can be printed with the `%s` format specifier.
 //
-// ```bpftrace
-// kprobe:do_nanosleep
-// {
-//   printf("%s\n", ksym(reg("pc")));
-// }
-// // Prints: do_nanosleep
-// ```
+// :example call:ksym portable
 //
 // If the [show_modules](./language.md#show_modules) config variable is set, the name is prefixed with the kernel module that the function belongs to, e.g. `vmlinux:do_nanosleep`.
 
@@ -1777,7 +1762,4 @@ macro dw_ustack()
 //
 // `warnf()` formats and prints data (similar to [`printf`](#printf)) as a warning message with the source location. This respects the "--no-warnings" flag and will be silent if that is used.
 //
-// ```bpftrace
-// BEGIN { warnf("Something kinda bad with args: %d, %s", 10, "arg2"); }
-// // Prints: stdin:1:9-67: WARNING: Something kinda bad with args: 10, arg2
-// ```
+// :example call:warnf

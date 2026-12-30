@@ -595,9 +595,10 @@ using the `ERR_PTR` macro. These are pointer values in the range
 This is equivalent to the kernel's `IS_ERR()` macro.
 
 ```bpftrace
-fexit:do_filp_open {
+fexit:do_fil*_open {
   if (is_err(retval)) {
-    printf("error: %ld\n", (int64)retval);
+    printf("is_err: %ld\n", (int64)retval);
+    exit();
   }
 }
 ```
@@ -804,6 +805,7 @@ The `ksym_t` type can be printed with the `%s` format specifier.
 kprobe:do_nanosleep
 {
   printf("%s\n", ksym(reg("pc")));
+  exit();
 }
 // Prints: do_nanosleep
 ```

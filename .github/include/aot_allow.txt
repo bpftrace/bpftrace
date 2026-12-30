@@ -65,6 +65,7 @@ aot.call.kstack
 aot.call.kstack len
 aot.call.kstack perf mode
 aot.call.ksym
+aot.call.ksym portable
 aot.call.lhist
 aot.call.lhist_map_key_scratch_buf
 aot.call.lhist_scalar_map_key_scratch_buf

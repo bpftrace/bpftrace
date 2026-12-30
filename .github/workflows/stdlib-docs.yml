@@ -8,6 +8,7 @@ on:
       - "src/stdlib/**/*.bt"
       - "scripts/generate_stdlib_docs.py"
       - "docs/stdlib.md"
+      - "tests/runtime/**"
 
 # Cancel previous run if a new one is started
 concurrency:
