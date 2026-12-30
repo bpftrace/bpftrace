@@ -87,3 +87,11 @@ CLEANUP rm -f /tmp/bpftrace-strcontains-no-kernel-btf.btf
 RUN unshare -m sh -c 'mount -t tmpfs tmpfs /sys/kernel/btf && BPFTRACE_BTF=/tmp/bpftrace-strcontains-no-kernel-btf.btf {{BPFTRACE}} -e "BEGIN { if (strcontains(comm, \"zzz\")) { printf(\"match\n\"); } else { printf(\"no match\n\"); } exit(); }"'
 EXPECT no match
 TIMEOUT 30
+
+NAME has_cpid without child
+PROG begin { if (!has_cpid()) { printf("SUCCESS\n"); } exit(); }
+EXPECT SUCCESS
+
+NAME has_cpid with child
+RUN {{BPFTRACE}} -e 'begin { if (has_cpid()) { printf("SUCCESS\n"); } exit(); }' -c './testprogs/syscall nanosleep 1e9'
+EXPECT SUCCESS

@@ -105,6 +105,8 @@ and this project adheres to
   - [#5535](https://github.com/bpftrace/bpftrace/pull/5535)
 - Evaluate the first operand of the short ternary (`a ?: b`) only once.
   - [#5547](https://github.com/bpftrace/bpftrace/pull/5547)
+- Fix `has_cpid()` returning the opposite value of whether a child exists
+  - [#5560](https://github.com/bpftrace/bpftrace/pull/5560)
 #### Security
 #### Docs
 #### Tools
