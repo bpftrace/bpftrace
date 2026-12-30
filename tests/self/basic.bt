@@ -162,6 +162,18 @@ test:block_expression_with_condition
   }
 }
 
+test:block_expression_with_map_assignment
+{
+  @block_expression_with_map_assignment = {
+    let $a = 100;
+    avg($a)
+  };
+
+  if (@block_expression_with_map_assignment != 100) {
+    return 1;
+  }
+}
+
 test:logical_and_with_different_types
 {
   $x = 5;

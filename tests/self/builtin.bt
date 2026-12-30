@@ -117,3 +117,17 @@ test:config_builtin_reads_integer_string_and_boolean
   }
 }
 
+test:kaddr_vmlinux_qualified
+{
+  if (kaddr("vmlinux:_stext") != kaddr("_stext")) {
+    return 1;
+  }
+}
+
+test:percpu_kaddr_this_cpu
+{
+  if ((*percpu_kaddr("process_counts")) != (*percpu_kaddr("process_counts", cpu))) {
+    return 1;
+  }
+}
+
