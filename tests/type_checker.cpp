@@ -4818,6 +4818,77 @@ begin { @x = 0; comptime (@x + 1) }
   test(R"(begin { @x[1] = 1; comptime (@x[1] + 1) })", Error{});
 }
 
+TEST_F(TypeCheckerTest, is_literal)
+{
+  test(R"(begin { if comptime (!is_literal(1 + 1)) { fail("bad"); } })");
+  test(R"(begin { if comptime (!is_literal(probetype())) { fail("bad"); } })");
+  test(
+      R"(begin { if comptime (!is_literal(probetype() == "special")) { fail("bad"); } })");
+  test(
+      R"(begin { $x = 1; if comptime (!is_literal(sizeof($x))) { fail("bad"); } })");
+  test(
+      R"(struct Foo { int a; int b; } begin { if comptime (!is_literal(offsetof(struct Foo, b))) { fail("bad"); } })");
+  test(
+      R"(begin { $x = 1; $y = 2; if comptime (is_literal(sizeof($x) + $y)) { fail("bad"); } })");
+  test(R"(begin { $x = 1; if comptime (is_literal($x)) { fail("bad"); } })");
+  test(
+      R"(begin { $x = 1; if comptime (!is_literal(is_literal($x))) { fail("bad"); } })");
+  test(
+      R"(macro f(x, m) { if comptime is_literal(x) { m } else { 1 } } begin { @y = 1; $x = 1; if comptime (!is_literal(f($x, @y))) { fail("bad"); } })");
+  test(
+      R"(#define FOO 1
+begin { if comptime (!is_literal(FOO)) { fail("bad"); } })");
+  // An `if comptime` that can't be resolved before type checking is not a
+  // literal.
+  test(
+      R"(macro g(x, y) { if comptime (sizeof(x) > 0) { 1 } else { y } } begin { $x = 1; $y = 2; if comptime (is_literal(g($x, $y))) { fail("bad"); } })");
+  test(
+      R"(macro g(x, y) { if comptime (sizeof(x) > 100) { 1 } else { y } } begin { $x = 1; $y = 2; if comptime (is_literal(g($x, $y))) { fail("bad"); } })");
+  test(R"(begin { $x = 1; print(is_literal($x)); })");
+  test(R"(begin { $x = 1; print(is_literal(sizeof($x))); })");
+  test(R"(begin { if comptime (is_literal(true + 1)) { fail("bad"); } })");
+  test(R"(begin { if comptime (is_literal(-true)) { fail("bad"); } })");
+  test(R"(begin { if comptime (is_literal(!"abc")) { fail("bad"); } })");
+  test(
+      R"(begin { if comptime (!is_literal(-sizeof(uint32))) { fail("bad"); } })");
+  test(
+      R"(begin { if comptime (!is_literal(~sizeof(uint32))) { fail("bad"); } })");
+  test(
+      R"(begin { if comptime (is_literal(*sizeof(uint32))) { fail("bad"); } })");
+  test(
+      R"(macro one() { 1 } begin { if comptime (!is_literal(-one())) { fail("bad"); } })");
+  test(
+      R"(begin { if comptime (!is_literal(sizeof(uint8) - "a")) { fail("bad"); } })");
+  test(
+      R"(begin { $x = 1; $y = 2; if comptime (!is_literal(if comptime !is_literal($x) { 1 } else { $y })) { fail("bad"); } })");
+  test(
+      R"(begin { $x = 1; $y = 2; if comptime (is_literal(if comptime is_literal($x) { 1 } else { $y })) { fail("bad"); } })");
+  test(
+      R"(begin { $x = 1; if comptime (!is_literal(is_str($x))) { fail("bad"); } })");
+  test(
+      R"(begin { $x = 1; if comptime (!is_literal((sizeof($x), 1))) { fail("bad"); } })");
+  test(
+      R"(begin { $x = 1; if comptime (!is_literal(sizeof($x) > 4 ? 1 : 2)) { fail("bad"); } })");
+  test(
+      R"(begin { $x = 1; $v = if comptime is_literal($x) { (uint8)1 } else { (uint64)1 }; if comptime (!is_literal(sizeof($v))) { fail("bad"); } })");
+  test(
+      R"(begin { let $a; let $b; $a = if comptime is_literal(sizeof($b)) { (uint8)1 } else { (uint64)1 }; $b = if comptime is_literal(sizeof($a)) { (uint8)1 } else { (uint64)1 }; if comptime (sizeof($a) != 1 || sizeof($b) != 1) { fail("bad"); } })");
+
+  test(R"(begin { $x = 1; if comptime (!is_literal($x)) { fail("bad"); } })",
+       Error{ R"(
+stdin:1:49-60: ERROR: bad
+)" });
+}
+
+TEST_F(TypeCheckerTest, comptime_calls)
+{
+  test(R"(begin { $x = __builtin_signal_num("SIGKILL"); })");
+  test(R"(begin { $x = __builtin_kfunc_exist(probetype()); })");
+  test(R"(begin { $x = 1; $y = __builtin_kfunc_exist($x); })", Error{ R"(
+stdin:1:22-47: ERROR: Unable to resolve comptime expression
+)" });
+}
+
 TEST_F(TypeCheckerTest, typeinfo_if_comptime)
 {
   // We should be able to selectively analyze specific branches. Only the

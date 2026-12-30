@@ -1,6 +1,7 @@
 #include "ast/passes/types/type_resolver.h"
 #include "ast/ast.h"
 #include "ast/async_event_types.h"
+#include "ast/comptime_builtins.h"
 #include "ast/integer_types.h"
 #include "ast/passes/clang_parser.h"
 #include "ast/passes/collect_nodes.h"
@@ -328,7 +329,7 @@ public:
 
   LockedNodes get_locked_nodes();
 
-  const std::vector<Comptime *> &get_unresolved_comptimes() const
+  const std::vector<Node *> &get_unresolved_comptimes() const
   {
     return unresolved_comptimes_;
   }
@@ -364,7 +365,7 @@ private:
   // Only includes ScopedVariables and map keys/value strings
   std::unordered_set<TypeVariable, TypeVariableHash> introspected_nodes_;
 
-  std::vector<Comptime *> unresolved_comptimes_;
+  std::vector<Node *> unresolved_comptimes_;
 
   // This is for tracking type compatibilty for the arguments passed to map
   // aggregate functions, e.g. `sum`, `avg`, etc.
@@ -997,6 +998,11 @@ void TypeRuleCollector::visit(Call &call)
 
   for (auto &varg : call.vargs) {
     visit(varg);
+  }
+
+  if (call.ns == Call::Namespace::Default && is_comptime_builtin(call.func)) {
+    unresolved_comptimes_.emplace_back(&call);
+    return;
   }
 
   if (call.ns != Call::Namespace::Default) {
@@ -2668,11 +2674,11 @@ Pass CreateTypeResolverPass()
          TypeMetadata &types,
          MacroRegistry &macro_registry) -> TypeMap {
         // Fold up front
-        fold(ast);
+        fold(ast, *b.feature_);
 
         ResolvedTypes resolved_types;
 
-        std::vector<Comptime *> prev_comptimes;
+        std::vector<Node *> prev_comptimes;
         LockedNodes locked_nodes;
 
         bool should_rerun = true; // First run
@@ -2720,7 +2726,7 @@ Pass CreateTypeResolverPass()
 
           // Fold literals like `comptime (typeof($a).base_ty == "int")` that
           // relied on type information to resolve
-          fold(ast);
+          fold(ast, *b.feature_);
 
           if (!ast.diagnostics().ok()) {
             return TypeMap(ResolvedTypes{});

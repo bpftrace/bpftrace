@@ -8,8 +8,8 @@ namespace bpftrace::ast {
 // merges probes (e.g. session expansion merging kprobe + kretprobe).
 Pass CreatePreExpansionBuiltinsPass();
 
-// Expand builtins that can be folded without code generation, then re-fold
-// literals exposed by that expansion so comptime conditions can be pruned.
+// Expand builtins that can be folded without code generation. This runs before
+// literals are folded so that they are treated like any other literal.
 Pass CreateBuiltinsPass();
 
 } // namespace bpftrace::ast
