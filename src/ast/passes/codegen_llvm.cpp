@@ -2567,13 +2567,18 @@ ScopedExpr CodegenLLVM::unop_int(Unop &unop)
       Value *expr = b_.CreateICmpEQ(scoped_expr.value(), zero_value);
       return ScopedExpr(expr);
     }
-    case Operator::BNOT: {
-      ScopedExpr scoped_expr = visit(unop.expr);
-      return ScopedExpr(b_.CreateNot(scoped_expr.value()));
-    }
+    case Operator::BNOT:
     case Operator::MINUS: {
       ScopedExpr scoped_expr = visit(unop.expr);
-      return ScopedExpr(b_.CreateNeg(scoped_expr.value()));
+      Value *value = scoped_expr.value();
+      // The result is always 64 bits wide. Extend signed values first, as the
+      // negated value may not fit in the original type, e.g. -(int8)-128.
+      if (type.IsSigned()) {
+        value = b_.CreateSExt(value, b_.getInt64Ty());
+      }
+      value = unop.op == Operator::BNOT ? b_.CreateNot(value)
+                                        : b_.CreateNeg(value);
+      return ScopedExpr(b_.CreateZExt(value, b_.getInt64Ty()));
     }
     case Operator::PRE_INCREMENT:
     case Operator::PRE_DECREMENT:

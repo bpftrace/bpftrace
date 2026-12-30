@@ -92,3 +92,30 @@ test:avg_with_negative_values
   }
 }
 
+test:negate_variable
+{
+  $a = 5;
+  @negate_variable = -$a;
+  if (@negate_variable != -5) {
+    return 1;
+  }
+
+  $b = (int8)-128;
+  @negate_variable = -$b;
+  if (@negate_variable != 128) {
+    return 2;
+  }
+
+  $c = (int32)5;
+  @negate_variable = ~$c;
+  if (@negate_variable != -6) {
+    return 3;
+  }
+
+  // Unsigned values keep the width of the operand.
+  $d = (uint8)1;
+  @negate_unsigned = ~$d;
+  if (@negate_unsigned != 254) {
+    return 4;
+  }
+}

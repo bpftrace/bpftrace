@@ -97,6 +97,8 @@ and this project adheres to
   - [#5464](https://github.com/bpftrace/bpftrace/pull/5464)
 - Fix ternaries returning pointers, `username`, or `ksym` values, which produced a stack address instead of the selected value.
   - [#5479](https://github.com/bpftrace/bpftrace/pull/5479)
+- Fix `-` and `~` returning wrong values for signed integers smaller than 64 bits, e.g. `$a = 5; print(-$a)` printed 251.
+  - [#5565](https://github.com/bpftrace/bpftrace/pull/5565)
 - Fix field access errors on struct pointers read from map values, tuples, etc.
   - [#5528](https://github.com/bpftrace/bpftrace/pull/5528)
 - Keep assignments from comparisons valid when formatting.
