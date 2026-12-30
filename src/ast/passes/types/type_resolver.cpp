@@ -1791,7 +1791,8 @@ void TypeRuleCollector::visit(IfExpr &if_expr)
 
   resolver_.add_type_rule({
       .output = &if_expr,
-      .inputs = { &if_expr.left.node() },
+      .inputs = { if_expr.is_short() ? &if_expr.cond.node()
+                                     : &if_expr.left.node() },
       .resolve = [&if_expr,
                   this](const std::vector<SizedType> &inputs) -> SizedType {
         const auto &left_type = inputs[0];

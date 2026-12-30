@@ -1187,6 +1187,29 @@ TEST(Parser, ternary_str)
                         String("high"))) })));
 }
 
+TEST(Parser, ternary_empty_second_operand)
+{
+  test("kprobe:do_nanosleep { @x = pid ?: 1 }",
+       Program().WithProbe(
+           Probe({ "kprobe:do_nanosleep" },
+                 { AssignScalarMapStatement(
+                     Map("@x"), If(Builtin("pid"), None(), Integer(1))) })));
+
+  test_format(R"(begin
+{
+  $a = $x++ ?: { print(1); 2 };
+}
+)",
+              R"(begin
+{
+  $a = ($x++) ?: ({
+    print(1);
+    2
+  });
+}
+)");
+}
+
 TEST(Parser, ternary_nested)
 {
   test("kprobe:do_nanosleep { @x = pid < 10000 ? pid < 5000 ? 1 : 2 : 3 }",

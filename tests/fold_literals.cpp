@@ -514,6 +514,8 @@ TEST(fold_literals, unary)
 
 TEST(fold_literals, ternary)
 {
+  test("5 ?: 6", Integer(5));
+  test("0 ?: 6", Integer(6));
   test("0 ? true : false", Boolean(false));
   test("1 ? true : false", Boolean(true));
   test("-1 ? true : false", Boolean(true));

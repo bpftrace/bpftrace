@@ -2734,7 +2734,8 @@ ScopedExpr CodegenLLVM::visit(IfExpr &if_expr)
   } else if (!needMemcpy(type_map_.type(&if_expr))) {
     auto *result_ty = b_.GetType(type_map_.type(&if_expr));
     b_.SetInsertPoint(left_block);
-    auto scoped_left = visit(if_expr.left);
+    auto scoped_left = if_expr.is_short() ? ScopedExpr(cond)
+                                          : visit(if_expr.left);
     auto *left_expr = scoped_left.value();
     b_.CreateBr(lazy_done());
     BasicBlock *left_end_block = b_.GetInsertBlock();

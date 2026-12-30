@@ -1574,6 +1574,12 @@ public:
     return right <=> other.right;
   }
 
+  // True for `cond ?: right`, where the value of `cond` is also the result.
+  bool is_short() const
+  {
+    return left.is<None>();
+  }
+
   Expression cond;
   Expression left;
   Expression right;

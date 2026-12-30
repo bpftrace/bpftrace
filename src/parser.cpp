@@ -1750,7 +1750,7 @@ Expression Parser::parse_ternary()
     auto else_expr = parse_ternary();
     auto loc = make_loc(begin_line, begin_col, line_, col_);
     auto *if_node = ctx_.make_node<IfExpr>(
-        loc, expr, expr, std::move(else_expr));
+        loc, expr, ctx_.make_node<None>(loc), std::move(else_expr));
     return { if_node };
   }
 

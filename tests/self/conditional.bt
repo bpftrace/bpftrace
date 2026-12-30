@@ -151,3 +151,36 @@ test:ternary_empty_2nd_operand
   }
 }
 
+test:ternary_empty_2nd_operand_evaluated_once
+{
+  $x = 1;
+  $a = $x++ ?: 10;
+  if ($a != 1) {
+    return 1;
+  }
+  if ($x != 2) {
+    return 1;
+  }
+
+  $y = 0;
+  $b = $y++ ?: 10;
+  if ($b != 10) {
+    return 1;
+  }
+  if ($y != 1) {
+    return 1;
+  }
+}
+
+test:ternary_empty_2nd_operand_promoted
+{
+  $x = -5;
+  $a = $x ?: (int64)10;
+  if ($a != -5) {
+    return 1;
+  }
+  if (sizeof($a) != 8) {
+    return 1;
+  }
+}
+
