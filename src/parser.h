@@ -67,6 +67,7 @@ private:
 
   // Expression grammar
   ast::Expression parse_expression();
+  ast::Expression parse_condition();
   ast::Expression parse_ternary();
   ast::Expression parse_binary(int min_prec);
   ast::Expression parse_binary(int min_prec,

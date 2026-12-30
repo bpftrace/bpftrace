@@ -263,9 +263,9 @@ kprobe:f { @x[hist(1)] = 1; }
               ~~~~~~~
 )" });
   test("kprobe:f { if(hist()) { 123 } }", Error{ R"(
-stdin:1:15-21: ERROR: hist() must be assigned directly to a map
+stdin:1:14-22: ERROR: hist() must be assigned directly to a map
 kprobe:f { if(hist()) { 123 } }
-              ~~~~~~
+             ~~~~~~~~
 )" });
   test("kprobe:f { hist() ? 0 : 1; }", Error{ R"(
 stdin:1:12-18: ERROR: hist() must be assigned directly to a map
@@ -335,9 +335,9 @@ kprobe:f { @[lhist()] = 1; }
              ~~~~~~~
 )" });
   test("kprobe:f { if(lhist()) { 123 } }", Error{ R"(
-stdin:1:15-22: ERROR: lhist() must be assigned directly to a map
+stdin:1:14-23: ERROR: lhist() must be assigned directly to a map
 kprobe:f { if(lhist()) { 123 } }
-              ~~~~~~~
+             ~~~~~~~~~
 )" });
   test("kprobe:f { lhist() ? 0 : 1; }", Error{ R"(
 stdin:1:12-19: ERROR: lhist() must be assigned directly to a map
@@ -837,9 +837,9 @@ kprobe:f { @[tseries()] = 1; }
              ~~~~~~~~~
 )" });
   test("kprobe:f { if(tseries()) { 123 } }", Error{ R"(
-stdin:1:15-24: ERROR: tseries() must be assigned directly to a map
+stdin:1:14-25: ERROR: tseries() must be assigned directly to a map
 kprobe:f { if(tseries()) { 123 } }
-              ~~~~~~~~~
+             ~~~~~~~~~~~
 )" });
   test("kprobe:f { tseries() ? 0 : 1; }", Error{ R"(
 stdin:1:12-21: ERROR: tseries() must be assigned directly to a map

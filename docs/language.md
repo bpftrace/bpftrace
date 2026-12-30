@@ -241,6 +241,8 @@ $b = $a > 0 ? $a : -1;
 
 If/else statements are supported.
 
+Conditions can be expressions, including comparisons and logical operations. Parentheses around the condition are optional.
+
 ```
 if (condition) {
   ifblock
@@ -249,6 +251,11 @@ if (condition) {
 } else {
   elseblock
 }
+
+if pid > 10000 {
+  printf("High PID: %d\n", pid);
+}
+
 ```
 
 ## Config Block
@@ -819,9 +826,13 @@ All three `for` loops support the following control flow statements:
 
 While loops are deprecated and may be removed in the future; please use `For` loops instead as these are more easily verified to be bounded.
 
+Parentheses around the condition are optional.
+
 ### Unroll
 
 Loop unrolling is also supported with the `unroll` statement.
+
+Parentheses around the condition are optional.
 
 ```bpftrace
 unroll(n) {

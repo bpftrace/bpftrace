@@ -45,6 +45,7 @@ using bpftrace::test::TypeArg;
 using bpftrace::test::Typeinfo;
 using bpftrace::test::Typeof;
 using bpftrace::test::Unop;
+using bpftrace::test::Unroll;
 using bpftrace::test::Variable;
 using bpftrace::test::VariableAddr;
 using bpftrace::test::While;
@@ -4114,33 +4115,106 @@ TEST(Parser, while_loop_unary_condition)
                                               Variable("$a"))) }) })));
 }
 
+TEST(Parser, while_loop_comptime_binary_condition)
+{
+  test(R"(begin { while comptime 1 > 2 { $a++; } })",
+       Program().WithProbe(
+           Probe({ "begin" },
+                 { While(Comptime(Binop(Operator::GT, Integer(1), Integer(2))),
+                         { ExprStatement(Unop(Operator::POST_INCREMENT,
+                                              Variable("$a"))) }) })));
+}
+
+TEST(Parser, unroll_loop_binary_condition)
+{
+  test("kprobe:f { unroll 1 + 2 { $a++; } }",
+       Program().WithProbe(
+           Probe({ "kprobe:f" },
+                 { Unroll(Binop(Operator::PLUS, Integer(1), Integer(2)),
+                          { ExprStatement(Unop(Operator::POST_INCREMENT,
+                                               Variable("$a"))) }) })));
+}
+
+TEST(Parser, logical_condition)
+{
+  const auto condition = Binop(
+      Operator::LAND,
+      Binop(Operator::GT, Builtin("pid"), Integer(1000)),
+      Binop(Operator::GT, Builtin("tid"), Integer(5)));
+
+  const auto increment = ExprStatement(
+      Unop(Operator::POST_INCREMENT, Variable("$a")));
+
+  for (const auto *kind : { "if", "while", "unroll" }) {
+    const std::string statement = kind;
+    const std::string input = "kprobe:f { " + statement +
+                              " pid > 1000 && tid > 5 { $a++; } }";
+
+    if (statement == "if") {
+      test(input,
+           Program().WithProbe(
+               Probe({ "kprobe:f" },
+                     { ExprStatement(If(condition, { increment })) })));
+    } else if (statement == "while") {
+      test(input,
+           Program().WithProbe(
+               Probe({ "kprobe:f" }, { While(condition, { increment }) })));
+    } else {
+      test(input,
+           Program().WithProbe(
+               Probe({ "kprobe:f" }, { Unroll(condition, { increment }) })));
+    }
+  }
+}
+
+TEST(Parser, unroll_loop_comptime_binary_condition)
+{
+  test(R"(begin { unroll comptime 1 > 2 { $a++; } })",
+       Program().WithProbe(
+           Probe({ "begin" },
+                 { Unroll(Comptime(Binop(Operator::GT, Integer(1), Integer(2))),
+                          { ExprStatement(Unop(Operator::POST_INCREMENT,
+                                               Variable("$a"))) }) })));
+}
+
+TEST(Parser, unroll_loop_rejects_record_and_tuple_conditions)
+{
+  test_parse_failure(R"(begin { unroll(x=1, y=2) {} })",
+                     R"(
+stdin:1:15-25: ERROR: syntax: record and tuple expressions are not valid conditions
+begin { unroll(x=1, y=2) {} }
+              ~~~~~~~~~~
+)");
+
+  test_parse_failure(R"(begin { unroll("hello", 2) {} })",
+                     R"(
+stdin:1:15-27: ERROR: syntax: record and tuple expressions are not valid conditions
+begin { unroll("hello", 2) {} }
+              ~~~~~~~~~~~~
+)");
+}
+
 TEST(Parser, while_if_paren_not_record_or_tuple)
 {
-  test_parse_failure(R"(begin { while(x=1, y=2) {} })", R"(
-stdin:1:16-17: ERROR: syntax: expected ')'
+  test_parse_failure(R"(begin { while(x=1, y=2) {} })",
+                     R"(
+stdin:1:14-24: ERROR: syntax: record and tuple expressions are not valid conditions
 begin { while(x=1, y=2) {} }
-               ~
-stdin:1:16-17: ERROR: syntax: expected '{'
-begin { while(x=1, y=2) {} }
-               ~
+             ~~~~~~~~~~
 )");
 
-  test_parse_failure(R"(begin { if(x=1) {} })", R"(
-stdin:1:13-14: ERROR: syntax: expected ')'
+  test_parse_failure(R"(begin { if(x=1) {} })",
+                     R"(
+stdin:1:11-16: ERROR: syntax: record and tuple expressions are not valid conditions
 begin { if(x=1) {} }
-            ~
-stdin:1:13-14: ERROR: syntax: expected '{'
-begin { if(x=1) {} }
-            ~
+          ~~~~~
 )");
 
-  test_parse_failure(R"(begin { while("hello", 2) {} })", R"(
-stdin:1:22-23: ERROR: syntax: expected ')'
+  test_parse_failure(R"(begin { while("hello", 2) {} })",
+                     R"(
+stdin:1:14-26: ERROR: syntax: record and tuple expressions are not valid conditions
 begin { while("hello", 2) {} }
-                     ~
-stdin:1:22-23: ERROR: syntax: expected '{'
-begin { while("hello", 2) {} }
-                     ~
+             ~~~~~~~~~~~~
 )");
 }
 
@@ -4152,6 +4226,39 @@ TEST(Parser, if_block_unary_condition)
            { ExprStatement(If(Unop(Operator::LNOT, Builtin("pid")),
                               { ExprStatement(Call(
                                   "printf", { String("zero pid\n") })) })) })));
+}
+
+TEST(Parser, if_block_binary_condition)
+{
+  test(R"(kprobe:f { if pid > 10000 { printf("high pid\n"); } })",
+       Program().WithProbe(
+           Probe({ "kprobe:f" },
+                 { ExprStatement(
+                     If(Binop(Operator::GT, Builtin("pid"), Integer(10000)),
+                        { ExprStatement(
+                            Call("printf", { String("high pid\n") })) })) })));
+}
+
+TEST(Parser, if_block_parenthesized_subexpression_condition)
+{
+  test(R"(kprobe:f { if (1 + 1) > 0 { $x = 1; } })",
+       Program().WithProbe(
+           Probe({ "kprobe:f" },
+                 { ExprStatement(If(
+                     Binop(Operator::GT,
+                           Binop(Operator::PLUS, Integer(1), Integer(1)),
+                           Integer(0)),
+                     { AssignVarStatement(Variable("$x"), Integer(1)) })) })));
+}
+
+TEST(Parser, if_block_comptime_binary_condition)
+{
+  test(R"(begin { if comptime 1 > 2 { $x = 1; } })",
+       Program().WithProbe(
+           Probe({ "begin" },
+                 { ExprStatement(If(
+                     Comptime(Binop(Operator::GT, Integer(1), Integer(2))),
+                     { AssignVarStatement(Variable("$x"), Integer(1)) })) })));
 }
 
 TEST(Parser, for_loop_unary_condition)

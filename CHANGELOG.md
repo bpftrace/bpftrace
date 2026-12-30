@@ -109,6 +109,8 @@ and this project adheres to
   - [#5547](https://github.com/bpftrace/bpftrace/pull/5547)
 - Fix `has_cpid()` returning the opposite value of whether a child exists
   - [#5560](https://github.com/bpftrace/bpftrace/pull/5560)
+- Fix parsing conditions without parentheses in `if`, `while`, and `unroll`.
+  - [#5538](https://github.com/bpftrace/bpftrace/pull/5538)
 #### Security
 #### Docs
 #### Tools
