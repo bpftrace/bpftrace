@@ -365,6 +365,10 @@ Buffer Formatter::format_list(std::vector<U>& exprs,
                               bool bare,
                               bool bare_comparisons)
 {
+  if (exprs.empty()) {
+    return {};
+  }
+
   // We need to carefully extract the metadata for all the arguments, and
   // position them correctly. Depending on the width, we will do either
   // multiline in inline.
