@@ -36,7 +36,7 @@
 // 31-May-2024  Rong Tao        Add folio support.
 
 config = {
-  missing_probes = ignore;
+  missing_probes = "ignore";
 }
 
 // kernel commit c9bdf768dd93("mm: convert swap_readpage() to swap_read_folio()")

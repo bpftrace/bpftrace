@@ -1,5 +1,5 @@
 config = {
-  unstable_typeinfo = enable;
+  unstable_typeinfo = "enable";
 }
 
 

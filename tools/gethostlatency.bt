@@ -33,7 +33,7 @@
 #define AF_INET6 10
 
 config = {
-  missing_probes = ignore;
+  missing_probes = "ignore";
 }
 
 BEGIN
