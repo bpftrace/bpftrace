@@ -1707,9 +1707,9 @@ kprobe:f { @x = 1; @y = stats(5); @x = @y; }
   test("kprobe:f { @ = avg(5); if (@ > 0) { print((1)); } }");
 
   test("kprobe:f { @ = hist(5); if (@ > 0) { print((1)); } }", Error{ R"(
-stdin:1:29-34: ERROR: Type mismatch for '>': comparing hist_t with int8
+stdin:1:28-35: ERROR: Type mismatch for '>': comparing hist_t with int8
 kprobe:f { @ = hist(5); if (@ > 0) { print((1)); } }
-                            ~~~~~
+                           ~~~~~~~
 stdin:1:29-30: ERROR: left (hist_t)
 kprobe:f { @ = hist(5); if (@ > 0) { print((1)); } }
                             ~
