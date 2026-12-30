@@ -237,7 +237,7 @@ macro comm(arg_pid)
 // :variant bool has_cpid()
 macro has_cpid()
 {
-  __builtin_cpid == 0
+  __builtin_cpid != 0
 }
 
 // :summary Returns the child process ID when bpftrace was started with `-c`.
