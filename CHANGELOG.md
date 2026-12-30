@@ -101,6 +101,8 @@ and this project adheres to
   - [#5528](https://github.com/bpftrace/bpftrace/pull/5528)
 - Keep assignments from comparisons valid when formatting.
   - [#5507](https://github.com/bpftrace/bpftrace/pull/5507)
+- Always quote config strings when formatting, so that values like `license = "GPL v2"` stay valid.
+  - [#5553](https://github.com/bpftrace/bpftrace/pull/5553)
 - Fix block comments that closed with a strip of stars (e.g., `****/`), which caused the rest of the file to be treated as a single comment.
   - [#5535](https://github.com/bpftrace/bpftrace/pull/5535)
 - Evaluate the first operand of the short ternary (`a ?: b`) only once.

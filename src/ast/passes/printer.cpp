@@ -998,14 +998,7 @@ Buffer Formatter::visit(AssignConfigVarStatement& assignment)
             } else if constexpr (std::is_same_v<T, uint64_t>) {
               return Buffer().text(std::to_string(v));
             } else if constexpr (std::is_same_v<T, std::string>) {
-              // Prefer to use a naked identifier for the configuration,
-              // it is rare that we need actual string paths.
-              auto escaped = escape(v);
-              if (escaped == v) {
-                return Buffer().text(v);
-              } else {
-                return Buffer().text("\"" + escaped + "\"");
-              }
+              return Buffer().text("\"" + escape(v) + "\"");
             }
           },
           assignment.value))

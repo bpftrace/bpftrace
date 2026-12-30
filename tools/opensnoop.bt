@@ -38,7 +38,7 @@
 // 29-Jul-2026	Rong Tao	Use stdlib abs_path() to get the absolute path.
 
 config = {
-  missing_probes = warn;
+  missing_probes = "warn";
 }
 
 macro max_path_depth()

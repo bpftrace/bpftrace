@@ -107,7 +107,7 @@
 // 17-Dec-2021	Tao Xu	created this.
 
 config = {
-  missing_probes = ignore;
+  missing_probes = "ignore";
 }
 
 BEGIN

@@ -26,7 +26,7 @@
 // 06-Sep-2018	Brendan Gregg	Created this.
 
 config = {
-  missing_probes = ignore;
+  missing_probes = "ignore";
 }
 
 BEGIN
