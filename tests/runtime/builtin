@@ -168,6 +168,7 @@ ENV BPFTRACE_LOG_SIZE=2
 RUN {{BPFTRACE}} -v -e 'begin { if (str($1) == str($2)) { printf("%s\n", str($1)); exit() } }' "hello" "hello"
 EXPECT ERROR: Error loading BPF program for begin_1. Error code: -28 (No space left on device).
 EXPECT_REGEX ^WARNING: Kernel log seems to be trimmed.*
+MIN_KERNEL 6.4
 WILL_FAIL
 
 NAME increase log size
