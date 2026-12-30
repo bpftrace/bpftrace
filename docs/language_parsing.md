@@ -102,7 +102,7 @@ Unary      = "++" Unary | "--" Unary | "&" Unary
            | Postfix
 Postfix    = Primary ("." field | "->" field | "[" expr "]" | "++" | "--")*
 Primary    = "(" ParenExpr ")"
-           | "if" ... | "offsetof" ...
+           | "if" ...
            | "comptime" Unary
            | "{" Block "}"
            | Call | Builtin | Identifier
@@ -153,10 +153,12 @@ Records and casts use `try_parse_record` / `try_parse_cast_expr`.
 
 `parse_type_annotation` parses type annotations in `let` declarations and function signatures. It accepts either a type name directly or `typeof(...)`.
 
-Calls to builtins that accept a type (`sizeof`, `typeinfo`; see
+Calls to builtins that accept a type (`sizeof`, `offsetof`, `typeinfo`; see
 `is_type_arg_func`) are parsed as regular `Call` nodes whose first argument is
 parsed with `parse_type_annotation` and wrapped in a `TypeArg` node. Later
-passes treat `TypeArg` as an unevaluated, type-context argument.
+passes treat `TypeArg` as an unevaluated, type-context argument. For builtins
+that take a field path (`offsetof`; see `is_field_path_func`), the second
+argument is parsed with `parse_field_access` into a `FieldPath` leaf node.
 
 ## Comment and whitespace handling
 

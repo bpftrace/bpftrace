@@ -312,7 +312,6 @@ public:
   void visit(MapAccess &acc);
   void visit(MapAddr &map_addr);
   void visit(NegativeInteger &integer);
-  void visit(Offsetof &offof);
   void visit(PositionalParameter &param);
   void visit(PositionalParameterCount &param);
   void visit(Probe &probe);
@@ -398,7 +397,13 @@ private:
   void resolve_btf_function(Call &call);
   void add_sizeof_rule(Call &call, Typeof &typeof);
   void add_typeinfo_rule(Call &call, Typeof &typeof);
-  bool check_offsetof_type(Offsetof &offof, SizedType c_type, Probe *probe);
+  void add_offsetof_rule(Call &call,
+                         Typeof &typeof,
+                         const FieldPath &field_path);
+  bool check_offsetof_type(Call &call,
+                           const FieldPath &field_path,
+                           SizedType c_type,
+                           Probe *probe);
   void resolve_fields(const SizedType &type, Probe *probe);
 
   SizedType get_var_type(const ScopedVariable &scoped_var,
@@ -607,23 +612,24 @@ void TypeRuleCollector::resolve_fields(const SizedType &type, Probe *probe)
   }
 }
 
-bool TypeRuleCollector::check_offsetof_type(Offsetof &offof,
+bool TypeRuleCollector::check_offsetof_type(Call &call,
+                                            const FieldPath &field_path,
                                             SizedType c_type,
                                             Probe *probe)
 {
   // Check if all sub-fields are present.
   resolve_fields(c_type, probe);
-  for (const auto &field : offof.field) {
+  for (const auto &field : field_path.fields) {
     if (!c_type.IsCTypeTy()) {
-      offof.addError() << "'" << c_type << "' " << "is not a C type.";
+      call.addError() << "'" << c_type << "' " << "is not a C type.";
       return false;
     } else if (!bpftrace_.structs.Has(c_type.GetName())) {
-      offof.addError() << "'" << c_type.GetName() << "' does not exist.";
+      call.addError() << "'" << c_type.GetName() << "' does not exist.";
       return false;
     }
     if (!c_type.HasField(field)) {
-      offof.addError() << "'" << c_type.GetName() << "' "
-                       << "has no field named " << "'" << field << "'";
+      call.addError() << "'" << c_type.GetName() << "' "
+                      << "has no field named " << "'" << field << "'";
       return false;
     } else {
       // Get next sub-field
@@ -1015,6 +1021,12 @@ void TypeRuleCollector::visit(Call &call)
       add_sizeof_rule(call, *type_arg->type_of);
     } else if (call.func == "typeinfo") {
       add_typeinfo_rule(call, *type_arg->type_of);
+    } else if (call.func == "offsetof") {
+      auto *field_path = call.vargs.at(1).as<FieldPath>();
+      if (!field_path) {
+        LOG(BUG) << "Expected a field path argument for offsetof";
+      }
+      add_offsetof_rule(call, *type_arg->type_of, *field_path);
     }
     return;
   }
@@ -1956,20 +1968,21 @@ void TypeRuleCollector::visit(PositionalParameterCount &param)
   resolver_.set_type(&param, CreateUInt64());
 }
 
-void TypeRuleCollector::visit(Offsetof &offof)
+void TypeRuleCollector::add_offsetof_rule(Call &call,
+                                          Typeof &typeof,
+                                          const FieldPath &field_path)
 {
-  visit(*offof.type_of);
   // This type will change later depending on what integer literal it resolves
   // to in AstTransformer but for now set it to the smallest uint
   auto *probe = probe_;
   resolver_.add_type_rule({
-      .output = &offof,
-      .inputs = { offof.type_of },
-      .resolve = [this, &offof, probe](
+      .output = &call,
+      .inputs = { &typeof },
+      .resolve = [this, &call, &field_path, probe](
                      const std::vector<SizedType> &inputs) -> SizedType {
         auto local_type = inputs[0];
-        resolve_external_type(local_type, offof);
-        if (!check_offsetof_type(offof, local_type, probe)) {
+        resolve_external_type(local_type, call);
+        if (!check_offsetof_type(call, field_path, local_type, probe)) {
           return CreateNone();
         }
         return CreateUInt8();

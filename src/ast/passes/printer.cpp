@@ -238,10 +238,10 @@ static bool is_primitive(const Expression& expr)
   if (expr.is<Integer>() || expr.is<NegativeInteger>() || expr.is<String>() ||
       expr.is<Boolean>() || expr.is<PositionalParameter>() ||
       expr.is<PositionalParameterCount>() || expr.is<None>() ||
-      expr.is<Identifier>() || expr.is<Builtin>() || expr.is<Offsetof>() ||
-      expr.is<Variable>() || expr.is<ArrayAccess>() || expr.is<TupleAccess>() ||
-      expr.is<MapAccess>() || expr.is<Call>() || expr.is<Map>() ||
-      expr.is<FieldAccess>()) {
+      expr.is<Identifier>() || expr.is<Builtin>() || expr.is<Variable>() ||
+      expr.is<FieldPath>() || expr.is<ArrayAccess>() ||
+      expr.is<TupleAccess>() || expr.is<MapAccess>() || expr.is<Call>() ||
+      expr.is<Map>() || expr.is<FieldAccess>()) {
     return true;
   }
   if (auto* comptime = expr.as<Comptime>()) {
@@ -445,14 +445,18 @@ Buffer Formatter::visit(Call& call)
   std::string name = call.func;
   if (call.ns != Call::Namespace::Default) {
     name = std::string(Call::namespace_name(call.ns)) + "::" + name;
-  } else if (is_type_arg_func(call.func) && call.vargs.size() == 1) {
+  } else if (is_type_arg_func(call.func) && !call.vargs.empty()) {
     if (auto* type_arg = call.vargs.front().as<TypeArg>()) {
       // N.B. Does not support splitting.
-      return Buffer()
-          .text(name + "(")
-          .append(format_type_arg(type_arg->type_of->record,
-                                  max_width - (name.size() + 2)))
-          .text(")");
+      auto buffer = Buffer()
+                        .text(name + "(")
+                        .append(format_type_arg(type_arg->type_of->record,
+                                                max_width - (name.size() + 2)));
+      for (size_t i = 1; i < call.vargs.size(); i++) {
+        buffer = buffer.text(", ").append(
+            format(call.vargs[i], metadata, max_width, true));
+      }
+      return buffer.text(")");
     }
   }
   auto args = format_list(
@@ -527,22 +531,16 @@ Buffer Formatter::format_type_arg(ExprOrType& record, size_t max_width)
       record);
 }
 
-Buffer Formatter::visit(Offsetof& ofof)
+Buffer Formatter::visit(FieldPath& field_path)
 {
-  // N.B. Does not support splitting.
-  auto fields = Buffer();
-  for (size_t i = 0; i < ofof.field.size(); i++) {
+  auto buffer = Buffer();
+  for (size_t i = 0; i < field_path.fields.size(); i++) {
     if (i > 0) {
-      fields = fields.text(".");
+      buffer = buffer.text(".");
     }
-    fields = fields.text(ofof.field[i]);
+    buffer = buffer.text(field_path.fields[i]);
   }
-  return Buffer()
-      .text("offsetof(")
-      .append(format_type_arg(ofof.type_of->record, max_width))
-      .text(", ")
-      .append(std::move(fields))
-      .text(")");
+  return buffer;
 }
 
 Buffer Formatter::visit(Typeof& typeof)

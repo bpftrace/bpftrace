@@ -181,7 +181,7 @@ class Builtin;
 class ParsedType;
 class TypeArg;
 class Call;
-class Offsetof;
+class FieldPath;
 class Map;
 class Variable;
 class VariableAddr;
@@ -209,7 +209,6 @@ class Expression : public VariantNode<Integer,
                                       Identifier,
                                       Builtin,
                                       Call,
-                                      Offsetof,
                                       Map,
                                       Variable,
                                       VariableAddr,
@@ -226,7 +225,8 @@ class Expression : public VariantNode<Integer,
                                       BlockExpr,
                                       Comptime,
                                       Record,
-                                      TypeArg> {
+                                      TypeArg,
+                                      FieldPath> {
 public:
   using VariantNode::VariantNode;
   Expression() : Expression(static_cast<BlockExpr *>(nullptr)) {};
@@ -697,33 +697,6 @@ public:
   ExprOrType record;
 };
 
-class Offsetof : public Node {
-public:
-  explicit Offsetof(ASTContext &ctx,
-                    Location &&loc,
-                    Typeof *type_of,
-                    std::vector<std::string> field)
-      : Node(ctx, std::move(loc)), type_of(type_of), field(std::move(field)) {};
-  explicit Offsetof(ASTContext &ctx, const Location &loc, const Offsetof &other)
-      : Node(ctx, loc + other.loc),
-        type_of(clone(ctx, loc + other.loc, other.type_of)),
-        field(other.field) {};
-
-  bool operator==(const Offsetof &other) const
-  {
-    return ptr_deref_equal(type_of, other.type_of) && field == other.field;
-  }
-  std::strong_ordering operator<=>(const Offsetof &other) const
-  {
-    if (auto cmp = ptr_deref_compare(type_of, other.type_of); cmp != 0)
-      return cmp;
-    return field <=> other.field;
-  }
-
-  Typeof *type_of = nullptr;
-  std::vector<std::string> field;
-};
-
 class Map : public Node {
 public:
   explicit Map(ASTContext &ctx, Location &&loc, std::string ident)
@@ -760,6 +733,30 @@ public:
   }
 
   Typeof *type_of;
+};
+
+// A field path argument (e.g. the `a.b` in `offsetof(struct foo, a.b)`).
+class FieldPath : public Node {
+public:
+  explicit FieldPath(ASTContext &ctx,
+                     Location &&loc,
+                     std::vector<std::string> fields)
+      : Node(ctx, std::move(loc)), fields(std::move(fields)) {};
+  explicit FieldPath(ASTContext &ctx,
+                     const Location &loc,
+                     const FieldPath &other)
+      : Node(ctx, loc + other.loc), fields(other.fields) {};
+
+  bool operator==(const FieldPath &other) const
+  {
+    return fields == other.fields;
+  }
+  std::strong_ordering operator<=>(const FieldPath &other) const
+  {
+    return fields <=> other.fields;
+  }
+
+  std::vector<std::string> fields;
 };
 
 class Comptime : public Node {

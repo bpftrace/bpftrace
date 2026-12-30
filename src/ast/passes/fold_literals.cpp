@@ -76,7 +76,7 @@ bool will_fold(std::initializer_list<const Expression *> operands)
 // unknown values as that is what they fold to.
 bool will_be_literal(const Expression &expr)
 {
-  if (expr.is_literal() || expr.is<Offsetof>()) {
+  if (expr.is_literal()) {
     return true;
   }
   if (const auto *call = expr.as<Call>()) {

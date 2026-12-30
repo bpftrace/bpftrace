@@ -31,7 +31,6 @@ public:
   std::optional<Expression> visit(Expression &expr);
   std::optional<Expression> visit(Binop &binop);
   std::optional<Expression> visit(Call &call);
-  std::optional<Expression> visit(Offsetof &offof);
   std::optional<Expression> visit(FieldAccess &acc);
 
   bool had_transforms() const
@@ -192,27 +191,6 @@ std::optional<Expression> AstTransformer::visit(FieldAccess &acc)
   return std::nullopt;
 }
 
-std::optional<Expression> AstTransformer::visit(Offsetof &offof)
-{
-  SizedType c_type = get_type(offof.type_of);
-
-  if (c_type.IsNoneTy()) {
-    return std::nullopt;
-  }
-
-  size_t offset = 0;
-  for (const auto &field : offof.field) {
-    if (!c_type.IsCTypeTy() || !c_type.HasField(field)) {
-      return std::nullopt;
-    }
-    const auto &f = c_type.GetField(field);
-    offset += f.offset;
-    c_type = f.type;
-  }
-
-  return ast_.make_node<Integer>(Location(offof.loc), offset);
-}
-
 std::optional<Expression> AstTransformer::visit(Call &call)
 {
   if (call.ns != Call::Namespace::Default || !is_type_arg_func(call.func)) {
@@ -232,6 +210,24 @@ std::optional<Expression> AstTransformer::visit(Call &call)
 
   if (call.func == "sizeof") {
     return ast_.make_node<Integer>(Location(call.loc), type.GetSize());
+  }
+
+  if (call.func == "offsetof") {
+    auto *field_path = call.vargs.at(1).as<FieldPath>();
+    if (!field_path) {
+      return std::nullopt;
+    }
+    SizedType c_type = type;
+    size_t offset = 0;
+    for (const auto &field : field_path->fields) {
+      if (!c_type.IsCTypeTy() || !c_type.HasField(field)) {
+        return std::nullopt;
+      }
+      const auto &f = c_type.GetField(field);
+      offset += f.offset;
+      c_type = f.type;
+    }
+    return ast_.make_node<Integer>(Location(call.loc), offset);
   }
 
   if (call.func == "typeinfo") {

@@ -29,7 +29,6 @@ public:
   void visit(FieldAccess &acc);
   void visit(ArrayAccess &arr);
   void visit(MapAccess &acc);
-  void visit(Offsetof &offof);
   void visit(Typeof &typeof);
   void visit(AssignMapStatement &assignment);
   void visit(AssignVarStatement &assignment);
@@ -175,11 +174,6 @@ void FieldAnalyser::visit(MapAccess &acc)
 {
   visit(acc.key);
   visit(acc.map); // Leaves sized_type_ as value type.
-}
-
-void FieldAnalyser::visit(Offsetof &offof)
-{
-  visit(*offof.type_of);
 }
 
 void FieldAnalyser::visit(Typeof &typeof)

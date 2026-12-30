@@ -59,7 +59,6 @@ public:
   void visit(AssignVarStatement &assignment);
   void visit(BlockExpr &block);
   void visit(For &f);
-  void visit(Offsetof &offof);
   void visit(Probe &probe);
   void visit(Typeof &typeof_);
   void visit(VarDeclStatement &decl);
@@ -145,13 +144,6 @@ void VariablePreCheck::visit(For &f)
   visit(f.block);
 
   scope_stack_.pop_back();
-}
-
-void VariablePreCheck::visit(Offsetof &offof)
-{
-  meta_depth_++;
-  Visitor<VariablePreCheck>::visit(offof);
-  meta_depth_--;
 }
 
 void VariablePreCheck::visit(Probe &probe)
@@ -323,20 +315,20 @@ public:
 
   using Visitor<MapCheck>::visit;
   void visit(Call &call);
-  void visit(Offsetof &offof);
   void visit(Typeof &typeof);
 };
 
-void MapCheck::visit(Offsetof &offof)
-{
-  AssignMapDisallowed<"offsetof">().visit(offof.type_of->record);
-}
-
 void MapCheck::visit(Call &call)
 {
-  if (call.ns == Call::Namespace::Default && call.func == "sizeof") {
-    AssignMapDisallowed<"sizeof">().visit(call.vargs);
-    return;
+  if (call.ns == Call::Namespace::Default) {
+    if (call.func == "sizeof") {
+      AssignMapDisallowed<"sizeof">().visit(call.vargs);
+      return;
+    }
+    if (call.func == "offsetof") {
+      AssignMapDisallowed<"offsetof">().visit(call.vargs);
+      return;
+    }
   }
   Visitor<MapCheck>::visit(call);
 }

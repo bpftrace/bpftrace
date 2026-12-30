@@ -19,8 +19,11 @@ static std::unordered_set<std::string> UNSAFE_FUNCS = {
 static std::unordered_set<std::string> COMPILE_TIME_FUNCS = { "cgroupid",
                                                               "fail" };
 
-static std::unordered_set<std::string_view> TYPE_ARG_FUNCS = { "sizeof",
+static std::unordered_set<std::string_view> TYPE_ARG_FUNCS = { "offsetof",
+                                                               "sizeof",
                                                                "typeinfo" };
+
+static std::unordered_set<std::string_view> FIELD_PATH_FUNCS = { "offsetof" };
 
 static std::unordered_set<std::string> UPROBE_LANGS = { "cpp" };
 
@@ -37,6 +40,11 @@ bool is_compile_time_func(const std::string &func_name)
 bool is_type_arg_func(std::string_view func_name)
 {
   return TYPE_ARG_FUNCS.contains(func_name);
+}
+
+bool is_field_path_func(std::string_view func_name)
+{
+  return FIELD_PATH_FUNCS.contains(func_name);
 }
 
 bool is_supported_lang(const std::string &lang)
