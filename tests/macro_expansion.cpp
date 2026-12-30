@@ -372,6 +372,10 @@ TEST(macro_expansion, type_arg)
              "When used as a call argument, `typeof` builtin only valid for "
              "macro calls that are expecting a type parameter");
 
+  test_error("begin { print(sizeof(uint64, typeof(uint64*))); }",
+             "When used as a call argument, `typeof` builtin only valid for "
+             "macro calls that are expecting a type parameter");
+
   test_error("macro out(x) { print(x); } macro inn(b) { out(typeof(b[2])); } "
              "begin { inn(typeof(uint64_t)); }",
              "When used as a call argument, `typeof` builtin only valid for "

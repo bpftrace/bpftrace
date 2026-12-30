@@ -7,6 +7,7 @@
 #include <sstream>
 #include <unordered_set>
 
+#include "ast/helpers.h"
 #include "log.h"
 #include "types.h"
 #include "util/int_parser.h"
@@ -2133,7 +2134,7 @@ Expression Parser::parse_postfix(Expression expr, int begin_line, int begin_col)
 }
 
 // Primary expressions: atoms, calls, parenthesized/tuple/record exprs,
-// if-expressions, sizeof, offsetof, typeinfo, comptime.
+// if-expressions, offsetof, comptime.
 Expression Parser::parse_primary()
 {
   PARSE_TRACE("parse_primary, next='" << peek() << "'");
@@ -2187,16 +2188,6 @@ Expression Parser::parse_primary()
     return { if_node };
   }
 
-  // sizeof(type_or_expr)
-  if (match("sizeof")) {
-    expect('(');
-    auto *typeof_node = parse_type_annotation();
-    expect(')');
-    auto loc = make_loc(begin_line, begin_col, line_, col_);
-    auto *s = ctx_.make_node<Sizeof>(loc, typeof_node);
-    return { s };
-  }
-
   // offsetof(type_or_expr, field.field...)
   if (match("offsetof")) {
     expect('(');
@@ -2207,16 +2198,6 @@ Expression Parser::parse_primary()
     auto loc = make_loc(begin_line, begin_col, line_, col_);
     auto *o = ctx_.make_node<Offsetof>(loc, typeof_node, std::move(fields));
     return { o };
-  }
-
-  // typeinfo(type_or_expr)
-  if (match("typeinfo")) {
-    expect('(');
-    auto *typeof_node = parse_type_annotation();
-    expect(')');
-    auto loc = make_loc(begin_line, begin_col, line_, col_);
-    auto *ti = ctx_.make_node<Typeinfo>(loc, typeof_node);
-    return { ti };
   }
 
   // comptime expr
@@ -2587,7 +2568,14 @@ Expression Parser::parse_call_expression(const std::string &name,
   };
 
   if (peek() != ')') {
-    add_expr_or_type_arg();
+    if (ns == Call::Namespace::Default && is_type_arg_func(name)) {
+      auto [begin_line, begin_col] = get_current_line_col();
+      auto *typeof_node = parse_type_annotation();
+      auto loc = make_loc(begin_line, begin_col, line_, col_);
+      args.emplace_back(ctx_.make_node<TypeArg>(loc, typeof_node));
+    } else {
+      add_expr_or_type_arg();
+    }
     while (match(',')) {
       add_expr_or_type_arg();
     }

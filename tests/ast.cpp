@@ -156,26 +156,26 @@ std::vector<ParsedType *> variants<ParsedType>(ASTContext &c, SourceLocation l)
 }
 
 template <>
-std::vector<Sizeof *> variants<Sizeof>(ASTContext &c, SourceLocation l)
+std::vector<TypeArg *> variants<TypeArg>(ASTContext &c, SourceLocation l)
 {
   Expression expr = c.make_node<Integer>(l, 42UL);
   return {
-    c.make_node<Sizeof>(
+    c.make_node<TypeArg>(
         l,
         c.make_node<Typeof>(
             l,
             c.make_node<ParsedType>(l, ParsedType::Kind::Identifier, "int32"))),
-    c.make_node<Sizeof>(
+    c.make_node<TypeArg>(
         l,
         c.make_node<Typeof>(
             l,
             c.make_node<ParsedType>(l, ParsedType::Kind::Identifier, "int64"))),
-    c.make_node<Sizeof>(
+    c.make_node<TypeArg>(
         l,
         c.make_node<Typeof>(l,
                             c.make_node<ParsedType>(
                                 l, ParsedType::Kind::Identifier, "uint32"))),
-    c.make_node<Sizeof>(l, c.make_node<Typeof>(l, std::move(expr)))
+    c.make_node<TypeArg>(l, c.make_node<Typeof>(l, std::move(expr)))
   };
 }
 
@@ -448,24 +448,6 @@ std::vector<BlockExpr *> variants<BlockExpr>(ASTContext &c, SourceLocation l)
            c.make_node<BlockExpr>(l, std::move(stmts2), std::move(expr2)),
            c.make_node<BlockExpr>(l, std::move(stmts3), std::move(expr3)),
            c.make_node<BlockExpr>(l, std::move(stmts4), std::move(expr4)) };
-}
-
-template <>
-std::vector<Typeinfo *> variants<Typeinfo>(ASTContext &c, SourceLocation l)
-{
-  auto *typeof1 = c.make_node<Typeof>(
-      l, c.make_node<ParsedType>(l, ParsedType::Kind::Identifier, "int32"));
-  auto *typeof2 = c.make_node<Typeof>(
-      l, c.make_node<ParsedType>(l, ParsedType::Kind::Identifier, "int64"));
-  auto *typeof3 = c.make_node<Typeof>(
-      l, c.make_node<ParsedType>(l, ParsedType::Kind::Identifier, "uint32"));
-  Expression expr = c.make_node<Variable>(l, std::string("$x"));
-  auto *typeof4 = c.make_node<Typeof>(l, std::move(expr));
-
-  return { c.make_node<Typeinfo>(l, typeof1),
-           c.make_node<Typeinfo>(l, typeof2),
-           c.make_node<Typeinfo>(l, typeof3),
-           c.make_node<Typeinfo>(l, typeof4) };
 }
 
 template <>
@@ -832,7 +814,7 @@ using TestTypes = ::testing::Types<Integer,
                                    PositionalParameterCount,
                                    Call,
                                    ParsedType,
-                                   Sizeof,
+                                   TypeArg,
                                    Offsetof,
                                    VariableAddr,
                                    MapAddr,
@@ -846,7 +828,6 @@ using TestTypes = ::testing::Types<Integer,
                                    Tuple,
                                    IfExpr,
                                    BlockExpr,
-                                   Typeinfo,
                                    Comptime,
                                    ExprStatement,
                                    VarDeclStatement,

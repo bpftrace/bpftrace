@@ -1,5 +1,6 @@
 #include "ast/passes/types/ast_transformer.h"
 #include "ast/ast.h"
+#include "ast/helpers.h"
 #include "ast/passes/fold_literals.h"
 #include "ast/passes/macro_expansion.h"
 #include "ast/passes/types/cast_creator.h"
@@ -29,9 +30,8 @@ public:
   std::optional<Expression> visit(Cast &cast);
   std::optional<Expression> visit(Expression &expr);
   std::optional<Expression> visit(Binop &binop);
+  std::optional<Expression> visit(Call &call);
   std::optional<Expression> visit(Offsetof &offof);
-  std::optional<Expression> visit(Sizeof &szof);
-  std::optional<Expression> visit(Typeinfo &typeinfo);
   std::optional<Expression> visit(FieldAccess &acc);
 
   bool had_transforms() const
@@ -213,35 +213,41 @@ std::optional<Expression> AstTransformer::visit(Offsetof &offof)
   return ast_.make_node<Integer>(Location(offof.loc), offset);
 }
 
-std::optional<Expression> AstTransformer::visit(Sizeof &szof)
+std::optional<Expression> AstTransformer::visit(Call &call)
 {
-  const auto &ty = get_type(szof.type_of);
-  if (ty.IsNoneTy()) {
-    return std::nullopt;
+  if (call.ns != Call::Namespace::Default || !is_type_arg_func(call.func)) {
+    return Visitor<AstTransformer, std::optional<Expression>>::visit(call);
   }
 
-  return ast_.make_node<Integer>(Location(szof.loc), ty.GetSize());
-}
+  Visitor<AstTransformer, std::optional<Expression>>::visit(call);
 
-std::optional<Expression> AstTransformer::visit(Typeinfo &typeinfo)
-{
-  const auto &type = get_type(typeinfo.typeof);
+  auto *type_arg = call.vargs.at(0).as<TypeArg>();
+  if (!type_arg) {
+    return std::nullopt;
+  }
+  const auto &type = get_type(type_arg->type_of);
   if (type.IsNoneTy()) {
     return std::nullopt;
   }
 
-  // We currently lack a globally-unique enumeration of types. For
-  // simplicity, just use the type string with a placeholder identifier.
-  auto *id = ast_.make_node<Integer>(typeinfo.loc, 0);
-  auto *base_ty = ast_.make_node<String>(typeinfo.loc, to_string(type.GetTy()));
-  auto *full_ty = ast_.make_node<String>(typeinfo.loc, typestr(type));
+  if (call.func == "sizeof") {
+    return ast_.make_node<Integer>(Location(call.loc), type.GetSize());
+  }
 
-  auto *record = make_record(
-      ast_,
-      typeinfo.loc,
-      { { "btf_id", id }, { "base_type", base_ty }, { "full_type", full_ty } });
+  if (call.func == "typeinfo") {
+    // We currently lack a globally-unique enumeration of types. For
+    // simplicity, just use the type string with a placeholder identifier.
+    auto *id = ast_.make_node<Integer>(call.loc, 0);
+    auto *base_ty = ast_.make_node<String>(call.loc, to_string(type.GetTy()));
+    auto *full_ty = ast_.make_node<String>(call.loc, typestr(type));
+    return make_record(ast_,
+                       call.loc,
+                       { { "btf_id", id },
+                         { "base_type", base_ty },
+                         { "full_type", full_ty } });
+  }
 
-  return record;
+  return std::nullopt;
 }
 
 } // namespace

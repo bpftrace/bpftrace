@@ -592,6 +592,15 @@ TEST(CallPreCheck, nargs)
   test("kprobe:f { @x = count(); zero(@x, 1); }",
        "zero() requires one argument (2 provided)");
 
+  // sizeof
+  test("kprobe:f { sizeof(uint64); }");
+  test("kprobe:f { sizeof(uint64, 1); }",
+       "sizeof() requires one argument (2 provided)");
+
+  // typeinfo
+  test("kprobe:f { typeinfo(uint64, 1); }",
+       "typeinfo() requires one argument (2 provided)");
+
   // strncmp
   test(R"(i:s:1 { strncmp("foo", "bar", 1) })");
   test("i:s:1 { strncmp(1) }", "strncmp() requires 3 arguments (1 provided)");
@@ -637,8 +646,10 @@ TEST(CallPreCheck, nargs)
     { "@x = max();",             "max" },
     { "@x = min();",             "min" },
     { "pton();",                 "pton" },
+    { "sizeof();",               "sizeof" },
     { "@x = stats();",           "stats" },
     { "@x = sum();",             "sum" },
+    { "typeinfo();",             "typeinfo" },
     { "usym();",                 "usym" },
   };
   // clang-format on

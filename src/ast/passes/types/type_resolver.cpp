@@ -2,6 +2,7 @@
 #include "ast/ast.h"
 #include "ast/async_event_types.h"
 #include "ast/comptime_builtins.h"
+#include "ast/helpers.h"
 #include "ast/integer_types.h"
 #include "ast/passes/clang_parser.h"
 #include "ast/passes/collect_nodes.h"
@@ -316,12 +317,10 @@ public:
   void visit(PositionalParameterCount &param);
   void visit(Probe &probe);
   void visit(Record &record);
-  void visit(Sizeof &szof);
   void visit(String &str);
   void visit(Tuple &tuple);
   void visit(TupleAccess &acc);
   void visit(Typeof &typeof);
-  void visit(Typeinfo &typeinfo);
   void visit(Unop &unop);
   void visit(VarDeclStatement &decl);
   void visit(Variable &var);
@@ -397,6 +396,8 @@ private:
   std::optional<SizedType> resolve_parsed_type(ParsedType *type, Node &node);
   bool resolve_external_type(SizedType &type, Node &node);
   void resolve_btf_function(Call &call);
+  void add_sizeof_rule(Call &call, Typeof &typeof);
+  void add_typeinfo_rule(Call &call, Typeof &typeof);
   bool check_offsetof_type(Offsetof &offof, SizedType c_type, Probe *probe);
   void resolve_fields(const SizedType &type, Probe *probe);
 
@@ -1002,6 +1003,19 @@ void TypeRuleCollector::visit(Call &call)
 
   if (call.ns == Call::Namespace::Default && is_comptime_builtin(call.func)) {
     unresolved_comptimes_.emplace_back(&call);
+    return;
+  }
+
+  if (call.ns == Call::Namespace::Default && is_type_arg_func(call.func)) {
+    auto *type_arg = call.vargs.at(0).as<TypeArg>();
+    if (!type_arg) {
+      LOG(BUG) << "Expected a type argument for " << call.func;
+    }
+    if (call.func == "sizeof") {
+      add_sizeof_rule(call, *type_arg->type_of);
+    } else if (call.func == "typeinfo") {
+      add_typeinfo_rule(call, *type_arg->type_of);
+    }
     return;
   }
 
@@ -1997,20 +2011,6 @@ void TypeRuleCollector::visit(Record &record)
   });
 }
 
-void TypeRuleCollector::visit(Sizeof &szof)
-{
-  visit(*szof.type_of);
-  // This type will change later depending on what integer literal it resolves
-  // to for now set it to the smallest uint
-  resolver_.add_type_rule({
-      .output = &szof,
-      .inputs = { szof.type_of },
-      .resolve = [](const std::vector<SizedType> &) -> SizedType {
-        return CreateUInt8();
-      },
-  });
-}
-
 void TypeRuleCollector::visit(String &str)
 {
   auto type = CreateString(str.value.size() + 1);
@@ -2089,14 +2089,24 @@ void TypeRuleCollector::visit(TupleAccess &acc)
   });
 }
 
-void TypeRuleCollector::visit(Typeinfo &typeinfo)
+void TypeRuleCollector::add_sizeof_rule(Call &call, Typeof &typeof)
 {
-  ++introspection_level_;
-  visit(typeinfo.typeof);
-  --introspection_level_;
+  // This type will change later depending on what integer literal it resolves
+  // to for now set it to the smallest uint
   resolver_.add_type_rule({
-      .output = &typeinfo,
-      .inputs = { typeinfo.typeof },
+      .output = &call,
+      .inputs = { &typeof },
+      .resolve = [](const std::vector<SizedType> &) -> SizedType {
+        return CreateUInt8();
+      },
+  });
+}
+
+void TypeRuleCollector::add_typeinfo_rule(Call &call, Typeof &typeof)
+{
+  resolver_.add_type_rule({
+      .output = &call,
+      .inputs = { &typeof },
       .resolve = [](const std::vector<SizedType> &inputs) -> SizedType {
         const auto &type = inputs[0];
         auto base_ty_str = to_string(type.GetTy());

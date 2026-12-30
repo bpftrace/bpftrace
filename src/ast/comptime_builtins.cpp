@@ -1,6 +1,7 @@
 #include <unordered_map>
 
 #include "ast/comptime_builtins.h"
+#include "ast/helpers.h"
 #include "ast/signal_bt.h"
 #include "attached_probe.h"
 #include "bpffeature.h"
@@ -64,7 +65,7 @@ bool is_comptime_call(const Call &call)
 {
   return call.ns == Call::Namespace::Default &&
          (call.func == "__builtin_is_literal" ||
-          is_comptime_builtin(call.func));
+          is_comptime_builtin(call.func) || is_type_arg_func(call.func));
 }
 
 std::optional<Expression> eval_comptime_builtin(ASTContext &ast,
