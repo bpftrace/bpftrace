@@ -304,6 +304,7 @@
             };
 
             # Kernels to run runtime tests against
+            kernel-6_1 = mkKernel "6.1.132" "sha256:06pvlsn5x7ah45fhz25nny65ffs5z2n0dz03zbmjpgng61cjpsjv";
             kernel-6_14 = mkKernel "6.14.4" "sha256:0gvbw38vmbccvz64b3ljqiwkkgil0hgnlakpdjang038pxsxddmr";
           };
 
