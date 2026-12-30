@@ -19,11 +19,13 @@ static std::unordered_set<std::string> UNSAFE_FUNCS = {
 static std::unordered_set<std::string> COMPILE_TIME_FUNCS = { "cgroupid",
                                                               "fail" };
 
-static std::unordered_set<std::string_view> TYPE_ARG_FUNCS = { "offsetof",
+static std::unordered_set<std::string_view> TYPE_ARG_FUNCS = { "has_field",
+                                                               "offsetof",
                                                                "sizeof",
                                                                "typeinfo" };
 
-static std::unordered_set<std::string_view> FIELD_PATH_FUNCS = { "offsetof" };
+static std::unordered_set<std::string_view> FIELD_PATH_FUNCS = { "has_field",
+                                                                 "offsetof" };
 
 static std::unordered_set<std::string> UPROBE_LANGS = { "cpp" };
 

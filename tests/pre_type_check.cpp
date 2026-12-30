@@ -599,6 +599,13 @@ TEST(CallPreCheck, nargs)
   test("struct Foo { int x; } kprobe:f { offsetof(struct Foo, x, 1); }",
        "offsetof() requires 2 arguments (3 provided)");
 
+  // has_field
+  test("struct Foo { int x; } kprobe:f { has_field(struct Foo, x); }");
+  test("struct Foo { int x; } kprobe:f { has_field(struct Foo); }",
+       "has_field() requires 2 arguments (1 provided)");
+  test("struct Foo { int x; } kprobe:f { has_field(struct Foo, x, 1); }",
+       "has_field() requires 2 arguments (3 provided)");
+
   // sizeof
   test("kprobe:f { sizeof(uint64); }");
   test("kprobe:f { sizeof(uint64, 1); }",
@@ -834,6 +841,10 @@ TEST(MapPreCheck, no_meta_map_assignments)
        "print(offsetof({ "
        "@a =1; *$a}, x)); }",
        "Map assignments not allowed inside of offsetof");
+  test("struct Foo { int x; }  begin { let $a : struct Foo* = 1; "
+       "print(has_field({ "
+       "@a =1; *$a}, x)); }",
+       "Map assignments not allowed inside of has_field");
 }
 
 } // namespace bpftrace::test::pre_type_check

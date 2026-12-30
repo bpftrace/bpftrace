@@ -53,3 +53,20 @@ test:arch
   }
 }
 
+test:has_field
+{
+  $r = (a=1, b="x");
+  if ((!has_field($r, a)) || has_field($r, c)) {
+    return 1;
+  }
+  if ((!has_field(curtask(), pid)) || has_field(curtask(), nope)) {
+    return 1;
+  }
+  if (!has_field(struct task_struct, mm)) {
+    return 1;
+  }
+  if comptime has_field(curtask(), nope) {
+    return curtask.nope;
+  }
+}
+

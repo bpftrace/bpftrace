@@ -399,4 +399,19 @@ TEST(macro_expansion, offsetof)
              "a.b.c) to replace a field path argument");
 }
 
+TEST(macro_expansion, has_field)
+{
+  test("macro hf(t, f) { has_field(t, f) } "
+       "begin { print(hf(typeof(struct Foo), x)); }",
+       "has_field(struct Foo, x)");
+  test("macro hf(t, f) { has_field(t, f) } "
+       "begin { print(hf(typeof(struct Foo), a.b.c)); }",
+       "has_field(struct Foo, a.b.c)");
+
+  test_error("macro hf(t, f) { has_field(t, f) } "
+             "begin { print(hf(typeof(struct Foo), foo().b)); }",
+             "FieldAccess expressions must be made up entirely of idents (e.g. "
+             "a.b.c) to replace a field path argument");
+}
+
 } // namespace bpftrace::test::macro_expansion
