@@ -641,6 +641,12 @@ PROG begin { @["a"] = avg(10); @["b"] = avg(20); @["c"] = avg(30); @["d"] = avg(
 EXPECT_FILE runtime/outputs/print_avg_map_with_large_top.txt
 TIMEOUT 1
 
+NAME print_int_map_with_top_arg
+PROG begin { for ($i : 0..20) { @[$i] = $i; } print(@, 2); clear(@); }
+EXPECT @[18]: 18
+EXPECT @[19]: 19
+TIMEOUT 1
+
 NAME print_hist_with_top_arg
 PROG begin { print("begin"); @[1] = hist(10); @[2] = hist(20); @[3] = hist(30); print(@, 2); print("end"); clear(@);  }
 EXPECT_REGEX begin\n@\[2\]:(.*\n)+@\[3\]:(.*\n)+end
