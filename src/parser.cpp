@@ -940,6 +940,9 @@ BlockExpr *Parser::parse_block(bool allow_trailing_expr)
       consume_layout();
 
       char next = peek();
+      if (next != '}' && expr.is<IfExpr>()) {
+        normalize_block_expression(expr);
+      }
       if (next == ';') {
         advance();
         auto loc = make_loc(begin_line, begin_col, line_, col_);
@@ -2169,7 +2172,7 @@ Expression Parser::parse_primary()
   // If expression: if cond { expr } else { expr }
   if (match("if")) {
     Expression cond = parse_condition();
-    auto *then_block = parse_block();
+    Expression then_expr(parse_block());
     auto sp = save_point();
     consume_layout();
     Expression else_expr;
@@ -2188,10 +2191,11 @@ Expression Parser::parse_primary()
       sp.restore();
       auto *none = make_none();
       else_expr = Expression(none);
+      normalize_block_expression(then_expr);
     }
     auto loc = make_loc(begin_line, begin_col, line_, col_);
     auto *if_node = ctx_.make_node<IfExpr>(
-        loc, std::move(cond), then_block, std::move(else_expr));
+        loc, std::move(cond), std::move(then_expr), std::move(else_expr));
     return { if_node };
   }
 
