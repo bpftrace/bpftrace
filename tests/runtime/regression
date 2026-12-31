@@ -19,13 +19,9 @@ EXPECT_REGEX Error loading BPF program for begin_2
 WILL_FAIL
 TIMEOUT 1
 
-# https://github.com/bpftrace/bpftrace/issues/759
-# Update test once https://github.com/bpftrace/bpftrace/pull/781 lands
-# NAME ntop_map_printf
-# RUN {{BPFTRACE}} -e 'union ip { char v4[4]; char v6[16]; } uprobe:./testprogs/ntop:test_ntop { @a = ntop(2, ((union ip*)arg0).v4); printf("v4: %s; ", @a); @b = ntop(10, ((union ip*)arg1).v6); exit() } end { printf("v6: %s", @b); clear(@a); clear(@b) }'
-# AFTER ./testprogs/ntop
-# EXPECT v4: 127.0.0.1; v6: ffee:ffee:ddcc:ddcc:bbaa:bbaa:c0a8:1
-# TIMEOUT 1
+NAME ntop char array
+RUN {{BPFTRACE}} -e 'struct Foo { int a; char b[4]; } uprobe:./testprogs/uprobe_test:uprobeFunction2 { print(ntop(((struct Foo *)arg0).b)); exit(); }' -c ./testprogs/uprobe_test
+EXPECT 104.101.108.108
 
 NAME modulo_operator
 PROG begin { @x = 4; printf("%d\n", @x % 2); exit() }

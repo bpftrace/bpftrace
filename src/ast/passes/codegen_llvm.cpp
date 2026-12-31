@@ -1752,7 +1752,7 @@ ScopedExpr CodegenLLVM::visit(Call &call)
     if (call.vargs.size() == 1) {
       auto &inet = call.vargs.at(0);
       if (type_map_.type(inet).IsIntegerTy() ||
-          type_map_.type(inet).GetSize() == 4) {
+          type_map_.type(inet).GetSize() < 16) {
         af_type = b_.getInt64(AF_INET);
       } else {
         af_type = b_.getInt64(AF_INET6);
@@ -1771,10 +1771,13 @@ ScopedExpr CodegenLLVM::visit(Call &call)
 
     auto &inet = call.vargs.at(inet_index);
     auto scoped_inet = visit(inet);
-    if (type_map_.type(inet).IsArrayTy() || type_map_.type(inet).IsStringTy()) {
-      b_.CreateProbeRead(static_cast<AllocaInst *>(inet_offset),
-                         type_map_.type(inet),
+    const auto &inet_type = type_map_.type(inet);
+    if (inet_type.IsArrayTy() || inet_type.IsStringTy()) {
+      b_.CreateProbeRead(inet_offset,
+                         b_.getInt32(inet_type.GetSize() < 16 ? 4 : 16),
                          scoped_inet.value(),
+                         inet_type.IsStringTy() ? AddrSpace::kernel
+                                                : inet_type.GetAS(),
                          call.loc);
     } else {
       b_.CreateStore(
