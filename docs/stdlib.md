@@ -1788,6 +1788,45 @@ Unlike `strftime()` `time()` doesn’t send a timestamp from the probe, instead 
 bpftrace uses the `strftime(3)` function for formatting time and supports the same format specifiers.
 
 
+### typeinfo
+
+Returns information about the static type of a parsed type or expression.
+
+- `record typeinfo(TYPE)`
+- `record typeinfo(EXPRESSION)`
+
+**compile time**
+
+The returned record has the following fields:
+- `btf_id`: reserved for the BTF id of the type, currently always `0`
+- `base_type`: the kind of type, e.g. `int`, `string`, `pointer` or `tuple`
+- `full_type`: the full type, e.g. `uint64`, `string[4]` or `int32 *`
+
+The expression is not evaluated. Maps are treated the same as in `typeof`.
+
+```bpftrace
+config = { unstable_typeinfo=enable }
+
+macro print_kind(x) {
+  if comptime (typeinfo(x).base_type == "string") {
+    print("string");
+  } else {
+    print("not a string");
+  }
+}
+
+begin {
+  print_kind("abc"); // prints string
+  print_kind(1);     // prints not a string
+}
+```
+
+**Unstable feature**
+
+`typeinfo` is an unstable feature and has to be enabled with the
+`unstable_typeinfo` config variable.
+
+
 ### typeof
 
 Returns the static type of a parsed type or expression.
@@ -1802,6 +1841,17 @@ This is a special builtin that can only be used in the following contexts:
 - type accepting builtins: `sizeof`, `offsetof`, `has_field`, `typeinfo`
 
 This builtin evaluates to the static type of either the parsed TYPE or the raw EXPRESSION parameter.
+
+For a map with keys, `typeof(@map)` evaluates to the type of the key and `typeof(@map[key])` to the type of the value.
+For a scalar map, `typeof(@map)` evaluates to the type of the value.
+
+```bpftrace
+begin {
+  @a[1, "x"] = (uint8)5;
+  let $key: typeof(@a) = (2, "y");
+  let $value: typeof(@a[1, "x"]) = 6;
+}
+```
 
 
 ### uaddr
