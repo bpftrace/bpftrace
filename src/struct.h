@@ -4,6 +4,7 @@
 #include <map>
 #include <memory>
 #include <optional>
+#include <type_traits>
 
 #include "ast/ast.h"
 #include "types.h"
@@ -45,8 +46,20 @@ struct Bitfield {
     rshiftbits += access_rshift;
 #endif
 
-    return bpftrace::util::OpaqueValue::from<T>(
-        (data.bitcast<T>() >> rshiftbits) & static_cast<T>(mask));
+    using U = std::make_unsigned_t<T>;
+    U value = (data.bitcast<U>() >> rshiftbits) & static_cast<U>(mask);
+    if constexpr (std::is_signed_v<T>) {
+      // Extend the sign bit of the bitfield to the full width
+      const U sign = static_cast<U>(sign_bit());
+      value = (value ^ sign) - sign;
+    }
+    return bpftrace::util::OpaqueValue::from<T>(static_cast<T>(value));
+  }
+
+  // The most significant bit of the field, i.e. its sign bit if it is signed
+  uint64_t sign_bit() const
+  {
+    return mask ^ (mask >> 1);
   }
 
 private:

@@ -2886,8 +2886,13 @@ ScopedExpr CodegenLLVM::readStructField(ScopedExpr &&scoped_arg,
     rshiftbits += field.bitfield->access_rshift;
 #endif
     Value *shifted = b_.CreateLShr(raw, rshiftbits);
-    Value *masked = b_.CreateAnd(shifted, field.bitfield->mask);
-    return ScopedExpr(masked);
+    Value *value = b_.CreateAnd(shifted, field.bitfield->mask);
+    if (field.type.IsSigned()) {
+      // Extend the sign bit of the bitfield to the full width
+      Value *sign = ConstantInt::get(field_type, field.bitfield->sign_bit());
+      value = b_.CreateSub(b_.CreateXor(value, sign), sign);
+    }
+    return ScopedExpr(value);
   }
 
   if (field.type.IsIntTy() && field.is_data_loc) {
