@@ -658,6 +658,11 @@ PROG begin { print("begin"); @ = hist(5); print(@, 0, 1000000); print("end"); cl
 EXPECT_REGEX begin\n@:\n\[4, 8\) +0 \| +\|\n\nend
 TIMEOUT 1
 
+NAME print_int_map_with_div_larger_than_value
+PROG begin { @ = 100; print(@, 0, 256); clear(@); }
+EXPECT @: 0
+TIMEOUT 1
+
 NAME path
 RUN {{BPFTRACE}} -ve 'fentry:security_file_open { if (!strncmp(path(args.file.f_path), "/tmp/bpftrace_runtime_test_syscall_gen_open_temp", 49)) { printf("OK\n"); exit(); } }'
 EXPECT OK
