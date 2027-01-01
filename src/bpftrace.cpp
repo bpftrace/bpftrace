@@ -90,7 +90,7 @@ static void log_probe_attach_failure(const std::string &err_msg,
 static void set_rlimit_nofile(size_t num_probes, size_t num_maps)
 {
   // 3 fds per probe + maps + buffer for things like scratch maps
-  size_t needed_fd_count = (num_probes * 3) + num_maps + 50;
+  const rlim_t needed_fd_count = (num_probes * 3) + num_maps + 50;
 
   rlimit current_limit;
   if (getrlimit(RLIMIT_NOFILE, &current_limit) != 0) {
@@ -98,21 +98,25 @@ static void set_rlimit_nofile(size_t num_probes, size_t num_maps)
     return;
   }
 
-  if (current_limit.rlim_cur >= needed_fd_count) {
+  auto set_limit = [](rlim_t soft, rlim_t hard) {
+    const rlimit limit = { .rlim_cur = soft, .rlim_max = hard };
+    if (setrlimit(RLIMIT_NOFILE, &limit) == 0)
+      return true;
+
+    const int err = errno;
+    LOG(WARNING) << "Could not set RLIMIT_NOFILE (soft " << soft << ", hard "
+                 << hard << "): " << std::strerror(err)
+                 << ". Check the open file limit with ulimit -n.";
+    return false;
+  };
+
+  if (needed_fd_count > current_limit.rlim_max &&
+      set_limit(needed_fd_count, needed_fd_count))
     return;
-  }
 
-  struct rlimit rl = {};
-  int err;
-
-  rl.rlim_max = needed_fd_count;
-  rl.rlim_cur = needed_fd_count;
-  err = setrlimit(RLIMIT_NOFILE, &rl);
-  if (err)
-    LOG(WARNING)
-        << std::strerror(err) << ": couldn't set RLIMIT_NOFILE for "
-        << "bpftrace. If your program is not loading, you can try increasing"
-        << "\"ulimit -n\" to fix the problem";
+  const auto soft = std::min(needed_fd_count, current_limit.rlim_max);
+  if (soft > current_limit.rlim_cur)
+    set_limit(soft, current_limit.rlim_max);
 }
 
 BPFtrace::~BPFtrace()
