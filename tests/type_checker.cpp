@@ -426,6 +426,15 @@ kprobe:f { $x = (bool)(a=1) }
 )" });
 }
 
+TEST_F(TypeCheckerTest, tuple_index_too_large)
+{
+  test("kprobe:f { $t = (1, 2); $x = $t[0xffffffffffffffff] }", Error{ R"(
+stdin:1:30-52: ERROR: Invalid tuple index: 18446744073709551615. Found 2 elements in tuple.
+kprobe:f { $t = (1, 2); $x = $t[0xffffffffffffffff] }
+                             ~~~~~~~~~~~~~~~~~~~~~~
+)" });
+}
+
 TEST_F(TypeCheckerTest, call_reg_literal)
 {
   test("kprobe:f { reg(1) }", Error{ R"(

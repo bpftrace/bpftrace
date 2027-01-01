@@ -695,7 +695,7 @@ void TypeRuleCollector::visit(ArrayAccess &arr)
           elem = CreateInt8();
         } else if (type.IsTupleTy()) {
           if (auto *integer = arr.indexpr.as<Integer>()) {
-            if (static_cast<ssize_t>(integer->value) >= type.GetFieldCount()) {
+            if (integer->value >= type.GetFields().size()) {
               arr.addError()
                   << "Invalid tuple index: " << integer->value << ". Found "
                   << type.GetFields().size() << " elements in tuple.";
