@@ -715,8 +715,8 @@ std::optional<Expression> LiteralFolder::visit(IfExpr &if_expr)
 
   if (auto *comptime = if_expr.cond.as<Comptime>()) {
     visit(comptime->expr);
-    if (comptime->expr.is_literal()) {
-      if (eval_bool(comptime->expr)) {
+    if (auto cond = eval_bool(comptime->expr)) {
+      if (*cond) {
         if (if_expr.is_short()) {
           return comptime->expr;
         }
@@ -727,22 +727,21 @@ std::optional<Expression> LiteralFolder::visit(IfExpr &if_expr)
     }
   } else {
     visit(if_expr.cond);
-    if (if_expr.cond.is_literal()) {
+    if (auto cond = eval_bool(if_expr.cond)) {
       // Keep the value, as the condition may be simplified to a boolean below.
       if (if_expr.is_short()) {
         if_expr.left = if_expr.cond;
       }
       // If everything is a literal, we can still fold.
       if (if_expr.left.is_literal() && if_expr.right.is_literal()) {
-        if (eval_bool(if_expr.cond)) {
+        if (*cond) {
           return if_expr.left;
         } else {
           return if_expr.right;
         }
       } else {
         // At least simplify the conditional expression.
-        if_expr.cond = ast_.make_node<Boolean>(if_expr.cond.loc(),
-                                               eval_bool(if_expr.cond));
+        if_expr.cond = ast_.make_node<Boolean>(if_expr.cond.loc(), *cond);
       }
     }
   }
@@ -1005,7 +1004,7 @@ std::optional<Expression> LiteralFolder::visit(Comptime &comptime)
   return std::nullopt;
 }
 
-bool eval_bool(Expression expr)
+std::optional<bool> eval_bool(Expression expr)
 {
   if (auto *integer = expr.as<Integer>()) {
     return integer->value != 0;
@@ -1019,8 +1018,7 @@ bool eval_bool(Expression expr)
   if (auto *boolean = expr.as<Boolean>()) {
     return boolean->value;
   }
-  LOG(BUG) << "Expression is not a literal";
-  return false;
+  return std::nullopt;
 }
 
 void fold(ASTContext &ast, BPFfeature &feature)

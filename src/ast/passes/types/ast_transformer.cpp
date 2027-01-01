@@ -152,8 +152,10 @@ std::optional<Expression> AstTransformer::visit(Binop &binop)
 std::optional<Expression> AstTransformer::visit(Cast &cast)
 {
   visit(cast.expr);
-  if (get_type(&cast).IsBoolTy() && cast.expr.is_literal()) {
-    return ast_.make_node<Boolean>(cast.expr.loc(), eval_bool(cast.expr));
+  if (get_type(&cast).IsBoolTy()) {
+    if (auto value = eval_bool(cast.expr)) {
+      return ast_.make_node<Boolean>(cast.expr.loc(), *value);
+    }
   }
   return std::nullopt;
 }

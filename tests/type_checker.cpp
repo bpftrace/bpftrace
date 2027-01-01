@@ -400,6 +400,62 @@ stdin:1:10-20: ERROR: Invalid condition: string
 kprobe:f / @mymap / { @mymap = "str" }
          ~~~~~~~~~~
 )" });
+  test("kprobe:f / (1, 2) / { 123 }", Error{ R"(
+stdin:1:10-20: ERROR: Invalid condition: tuple
+kprobe:f / (1, 2) / { 123 }
+         ~~~~~~~~~~
+)" });
+}
+
+TEST_F(TypeCheckerTest, invalid_literal_conditions)
+{
+  test("kprobe:f { $x = (1, 2) ? 3 : 4 }", Error{ R"(
+stdin:1:17-31: ERROR: Invalid condition: tuple
+kprobe:f { $x = (1, 2) ? 3 : 4 }
+                ~~~~~~~~~~~~~~
+)" });
+  test("kprobe:f { $x = (a=1, b=2) ? 3 : 4 }", Error{ R"(
+stdin:1:17-35: ERROR: Invalid condition: record
+kprobe:f { $x = (a=1, b=2) ? 3 : 4 }
+                ~~~~~~~~~~~~~~~~~~
+)" });
+  test("kprobe:f { $x = (bool)(a=1) }", Error{ R"(
+stdin:1:17-28: ERROR: Cannot cast from "record { .a = int8 }" to "bool"
+kprobe:f { $x = (bool)(a=1) }
+                ~~~~~~~~~~~
+)" });
+}
+
+TEST_F(TypeCheckerTest, ternary_branches_literal_out_of_range)
+{
+  test("kprobe:f { $x = pid < 10000 ? 0xffffffffffffffff : -1 }", Error{ R"(
+stdin:1:17-54: ERROR: Branches must return the same type or compatible types: have 'uint64' and 'int8'
+kprobe:f { $x = pid < 10000 ? 0xffffffffffffffff : -1 }
+                ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+)" });
+  test("kprobe:f { $x = pid < 10000 ? -1 : 0xffffffffffffffff }", Error{ R"(
+stdin:1:17-54: ERROR: Branches must return the same type or compatible types: have 'int8' and 'uint64'
+kprobe:f { $x = pid < 10000 ? -1 : 0xffffffffffffffff }
+                ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+)" });
+}
+
+TEST_F(TypeCheckerTest, tuple_index_too_large)
+{
+  test("kprobe:f { $t = (1, 2); $x = $t[0xffffffffffffffff] }", Error{ R"(
+stdin:1:30-52: ERROR: Invalid tuple index: 18446744073709551615. Found 2 elements in tuple.
+kprobe:f { $t = (1, 2); $x = $t[0xffffffffffffffff] }
+                             ~~~~~~~~~~~~~~~~~~~~~~
+)" });
+}
+
+TEST_F(TypeCheckerTest, call_reg_literal)
+{
+  test("kprobe:f { reg(1) }", Error{ R"(
+stdin:1:12-18: ERROR: reg() expects a string literal as the first argument
+kprobe:f { reg(1) }
+           ~~~~~~
+)" });
 }
 
 TEST_F(TypeCheckerTest, ternary_expressions)
