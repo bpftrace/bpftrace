@@ -349,10 +349,12 @@ void TypeChecker::visit(Call &call)
     //     char[16] inet6;
     //   }
     // }
-    auto type = arg_type;
+    auto size = arg_type.GetSize();
+    bool valid = size == 4 || size == 16;
+    bool valid_with_nul = arg_type.IsStringTy() && (size == 5 || size == 17);
 
-    if ((arg_type.IsArrayTy() || arg_type.IsStringTy()) &&
-        type.GetSize() != 4 && type.GetSize() != 16)
+    if ((arg_type.IsArrayTy() || arg_type.IsStringTy()) && !valid &&
+        !valid_with_nul)
       call.addError() << call.func
                       << "() argument must be 4 or 16 bytes in size";
   } else if (call.func == "join") {

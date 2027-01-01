@@ -406,7 +406,10 @@ TEST_F(StdlibTest, ntop)
   std::string structs = "struct inet { unsigned char "
                         "ipv4[4]; unsigned char "
                         "ipv6[16]; unsigned char "
-                        "invalid[10]; } ";
+                        "invalid[10]; char "
+                        "char_ipv4[4]; char "
+                        "char_ipv6[16]; char "
+                        "char_invalid[10]; } ";
 
   test("kprobe:f { ntop(2, arg0); }");
   test("kprobe:f { ntop(arg0); }");
@@ -421,10 +424,14 @@ TEST_F(StdlibTest, ntop)
   test("kprobe:f { @x = ntop(0xFFFF); }");
   test(structs + "kprobe:f { @x = ntop(((struct inet*)0)->ipv4); }");
   test(structs + "kprobe:f { @x = ntop(((struct inet*)0)->ipv6); }");
+  test(structs + "kprobe:f { @x = ntop(((struct inet*)0)->char_ipv4); }");
+  test(structs + "kprobe:f { @x = ntop(((struct inet*)0)->char_ipv6); }");
 
   test("kprobe:f { ntop(2, \"hello\"); }", Error{});
   test("kprobe:f { ntop(\"hello\"); }", Error{});
   test(structs + "kprobe:f { ntop(((struct inet*)0)->invalid); }", Error{});
+  test(structs + "kprobe:f { ntop(((struct inet*)0)->char_invalid); }",
+       Error{});
 }
 
 TEST_F(StdlibTest, path)
