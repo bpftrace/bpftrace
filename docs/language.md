@@ -450,6 +450,7 @@ This is the list of unstable features:
 
 - `unstable_tseries` - feature flag for time series map type
 - `unstable_dw_ustack` - feature flag for DWARF-based user-space stack unwinding
+- `unstable_typeinfo` - feature flag for the `typeinfo` builtin (default: `error`)
 
 All of these accept the following options:
 
