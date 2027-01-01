@@ -400,6 +400,30 @@ stdin:1:10-20: ERROR: Invalid condition: string
 kprobe:f / @mymap / { @mymap = "str" }
          ~~~~~~~~~~
 )" });
+  test("kprobe:f / (1, 2) / { 123 }", Error{ R"(
+stdin:1:10-20: ERROR: Invalid condition: tuple
+kprobe:f / (1, 2) / { 123 }
+         ~~~~~~~~~~
+)" });
+}
+
+TEST_F(TypeCheckerTest, invalid_literal_conditions)
+{
+  test("kprobe:f { $x = (1, 2) ? 3 : 4 }", Error{ R"(
+stdin:1:17-31: ERROR: Invalid condition: tuple
+kprobe:f { $x = (1, 2) ? 3 : 4 }
+                ~~~~~~~~~~~~~~
+)" });
+  test("kprobe:f { $x = (a=1, b=2) ? 3 : 4 }", Error{ R"(
+stdin:1:17-35: ERROR: Invalid condition: record
+kprobe:f { $x = (a=1, b=2) ? 3 : 4 }
+                ~~~~~~~~~~~~~~~~~~
+)" });
+  test("kprobe:f { $x = (bool)(a=1) }", Error{ R"(
+stdin:1:17-28: ERROR: Cannot cast from "record { .a = int8 }" to "bool"
+kprobe:f { $x = (bool)(a=1) }
+                ~~~~~~~~~~~
+)" });
 }
 
 TEST_F(TypeCheckerTest, ternary_expressions)
