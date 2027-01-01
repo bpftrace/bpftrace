@@ -427,8 +427,7 @@ class Runner(object):
             attached = False
             signal.alarm(ATTACH_TIMEOUT)
 
-            while p.poll() is None:
-                nextline = p.stdout.readline()
+            for nextline in p.stdout:
                 output += nextline
                 if not attached and nextline == "__BPFTRACE_NOTIFY_PROBES_ATTACHED\n":
                     attached = True
@@ -443,8 +442,8 @@ class Runner(object):
                                                  stdout=subprocess.PIPE,
                                                  stderr=subprocess.STDOUT)
 
+            p.wait()
             signal.alarm(0)
-            output += p.stdout.read()
             result = check_result(output)
 
         except (TimeoutError):
