@@ -192,13 +192,15 @@ std::set<std::string> ProbeMatcher::get_matches_for_probetype(
         }
         return symbols::BinaryUSDTMap();
       }();
-      // Like the uprobe case above, we expand to the full set of paths.
-      auto paths = util::resolve_binary_path(target, bpftrace_->pid());
-      for (const auto& path : paths) {
-        auto ok = user_func_info_.usdt_probes_for_path(path);
-        if (ok) {
-          for (const auto& sym : *ok) {
-            result[path].insert(sym);
+      // For "*", the pid lookup already found every mapped probe.
+      if (!bpftrace_->pid() || target != "*") {
+        auto paths = util::resolve_binary_path(target, bpftrace_->pid());
+        for (const auto& path : paths) {
+          auto ok = user_func_info_.usdt_probes_for_path(path);
+          if (ok) {
+            for (const auto& sym : *ok) {
+              result[path].insert(sym);
+            }
           }
         }
       }
