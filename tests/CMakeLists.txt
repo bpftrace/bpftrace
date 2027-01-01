@@ -121,6 +121,8 @@ file(GLOB_RECURSE runtime_test_src_files
   CONFIGURE_DEPENDS
   runtime/*
 )
+list(FILTER runtime_test_src_files EXCLUDE REGEX
+  "(^|/)__pycache__/|\\.py[co]$")
 list(REMOVE_ITEM runtime_test_src_files runtime/engine/cmake_vars.py)
 
 list(APPEND runtime_test_src_files runtime-tests.sh)
