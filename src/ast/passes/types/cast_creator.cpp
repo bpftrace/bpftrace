@@ -547,16 +547,15 @@ void CastCreator::visit(IfExpr &if_expr)
   // checker, so leave the condition of `cond ?: right` as is in that case.
   bool invalid_cond = if_expr.is_short() && left_type.IsCastableMapTy();
 
-  if (!left_type.IsNoneTy() && !invalid_cond && result_type != left_type) {
-    if (!cast_expression(left, left_type, result_type)) {
-      LOG(BUG) << "IfExpr left should be castable";
-    }
-  }
-
-  if (!right_type.IsNoneTy() && result_type != right_type) {
-    if (!cast_expression(if_expr.right, right_type, result_type)) {
-      LOG(BUG) << "IfExpr right should be castable";
-    }
+  // Literals may not fit in the promoted type, e.g. a large unsigned value when
+  // the other branch is negative.
+  if ((!left_type.IsNoneTy() && !invalid_cond && result_type != left_type &&
+       !cast_expression(left, left_type, result_type)) ||
+      (!right_type.IsNoneTy() && result_type != right_type &&
+       !cast_expression(if_expr.right, right_type, result_type))) {
+    if_expr.addError()
+        << "Branches must return the same type or compatible types: "
+        << "have '" << left_type << "' and '" << right_type << "'";
   }
 }
 

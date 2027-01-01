@@ -426,6 +426,20 @@ kprobe:f { $x = (bool)(a=1) }
 )" });
 }
 
+TEST_F(TypeCheckerTest, ternary_branches_literal_out_of_range)
+{
+  test("kprobe:f { $x = pid < 10000 ? 0xffffffffffffffff : -1 }", Error{ R"(
+stdin:1:17-54: ERROR: Branches must return the same type or compatible types: have 'uint64' and 'int8'
+kprobe:f { $x = pid < 10000 ? 0xffffffffffffffff : -1 }
+                ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+)" });
+  test("kprobe:f { $x = pid < 10000 ? -1 : 0xffffffffffffffff }", Error{ R"(
+stdin:1:17-54: ERROR: Branches must return the same type or compatible types: have 'int8' and 'uint64'
+kprobe:f { $x = pid < 10000 ? -1 : 0xffffffffffffffff }
+                ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+)" });
+}
+
 TEST_F(TypeCheckerTest, tuple_index_too_large)
 {
   test("kprobe:f { $t = (1, 2); $x = $t[0xffffffffffffffff] }", Error{ R"(
