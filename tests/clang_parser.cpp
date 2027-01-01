@@ -748,6 +748,15 @@ TEST_F(clang_parser_btf, struct_enum_fields)
   ASSERT_TRUE(defs.enum_defs.contains("FooEnum"));
 }
 
+TEST_F(clang_parser_btf, enum_cast)
+{
+  auto bpftrace = get_mock_bpftrace();
+  auto defs = parse("", *bpftrace, true, "kprobe:sys_read { (enum FooEnum)0 }");
+
+  ASSERT_TRUE(defs.enum_defs.contains("FooEnum"));
+  EXPECT_EQ(defs.enum_defs.at("FooEnum").at(0), "VALUE");
+}
+
 TEST_F(clang_parser_btf, btf_arrays_multi_dim)
 {
   auto bpftrace = get_mock_bpftrace();

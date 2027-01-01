@@ -65,6 +65,8 @@ and this project adheres to
 #### Deprecated
 #### Removed
 #### Fixed
+- Fix "Unknown enum" error when casting to an enum defined only in kernel BTF, e.g. `(enum wb_reason)x`.
+  - [#5573](https://github.com/bpftrace/bpftrace/pull/5573)
 - Return the boolean result from `write_user()` instead of discarding it.
   - [#5531](https://github.com/bpftrace/bpftrace/pull/5531)
 - Fix `&&` and `||` between two string literals, e.g. `"a" && "b"` was false.

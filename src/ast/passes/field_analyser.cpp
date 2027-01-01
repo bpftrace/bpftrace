@@ -230,6 +230,10 @@ void FieldAnalyser::resolve_type(const ParsedType &type)
   if (base.kind == ParsedType::Kind::Identifier &&
       ident_to_builtin_type(base.name))
     return;
+  if (base.kind == ParsedType::Kind::Enum) {
+    bpftrace_.btf_set_.insert(base.type_name());
+    return;
+  }
   if (base.kind != ParsedType::Kind::Struct &&
       base.kind != ParsedType::Kind::Union &&
       base.kind != ParsedType::Kind::Identifier)
