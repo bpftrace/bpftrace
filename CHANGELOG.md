@@ -115,6 +115,8 @@ and this project adheres to
   - [#5560](https://github.com/bpftrace/bpftrace/pull/5560)
 - Fix parsing conditions without parentheses in `if`, `while`, and `unroll`.
   - [#5538](https://github.com/bpftrace/bpftrace/pull/5538)
+- Fix negative values read from signed bitfields, e.g. -1 in `int a : 4` was read as 15.
+  - [#5572](https://github.com/bpftrace/bpftrace/pull/5572)
 #### Security
 #### Docs
 #### Tools
