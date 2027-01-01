@@ -15,15 +15,16 @@ BEGIN
 
 tracepoint:block:block_bio_queue
 {
-  @start[args.sector] = nsecs;
+  @start[args.dev, args.sector] = nsecs;
 }
 
 tracepoint:block:block_rq_complete,
 tracepoint:block:block_bio_complete
-/@start[args.sector]/
+/@start[args.dev, args.sector]/
 {
-  @usecs = hist((nsecs - @start[args.sector]) / 1000);
-  delete(@start, args.sector);
+  $key = (args.dev, args.sector);
+  @usecs = hist((nsecs - @start[$key]) / 1000);
+  delete(@start, $key);
 }
 
 END
