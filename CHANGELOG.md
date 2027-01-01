@@ -132,6 +132,8 @@ and this project adheres to
   - [#5499](https://github.com/bpftrace/bpftrace/pull/5499)
 - Skip empty intervals in the output of `swapin.bt`.
   - [#5468](https://github.com/bpftrace/bpftrace/pull/5468)
+- Include time spent waiting after preemption in `runqlat.bt`.
+  - [#5519](https://github.com/bpftrace/bpftrace/pull/5519)
 - Trace fstatat calls in `statsnoop.bt`.
   - [#5494](https://github.com/bpftrace/bpftrace/pull/5494)
 - Only report a dcache miss in `dcsnoop.bt` when the lookup returns no entry.
