@@ -663,10 +663,15 @@ void CallPreCheck::visit(Call &call)
       }
     }
   } else if (call.func == "reg") {
-    auto reg_name = call.vargs.at(0).as<String>()->value;
-    auto offset = arch::Host::register_to_pt_regs_offset(reg_name);
+    auto *reg_name = call.vargs.at(0).as<String>();
+    if (!reg_name) {
+      call.addError() << call.func
+                      << "() expects a string literal as the first argument";
+      return;
+    }
+    auto offset = arch::Host::register_to_pt_regs_offset(reg_name->value);
     if (!offset) {
-      call.addError() << "'" << reg_name
+      call.addError() << "'" << reg_name->value
                       << "' is not a valid register on this architecture"
                       << " (" << arch::Host::Machine << ")";
     }

@@ -426,6 +426,15 @@ kprobe:f { $x = (bool)(a=1) }
 )" });
 }
 
+TEST_F(TypeCheckerTest, call_reg_literal)
+{
+  test("kprobe:f { reg(1) }", Error{ R"(
+stdin:1:12-18: ERROR: reg() expects a string literal as the first argument
+kprobe:f { reg(1) }
+           ~~~~~~
+)" });
+}
+
 TEST_F(TypeCheckerTest, ternary_expressions)
 {
   // There are some supported types left out of this list
