@@ -579,6 +579,27 @@ Buffer Formatter::visit(TypeArg& type_arg)
       .text(")");
 }
 
+Buffer Formatter::visit(TypeDecl& decl)
+{
+  auto fields = Buffer();
+  for (const auto& field : decl.fields) {
+    fields = fields
+                 .metadata(metadata.before(field.type->loc->current.begin),
+                           fields.lines() > 0 ? 1 : 0)
+                 .text(field.name)
+                 .text(": ")
+                 .append(format(field.type, metadata, max_width - kIndentWidth))
+                 .text(",");
+  }
+  fields = fields.metadata(metadata.before(decl.loc->current.end));
+  return Buffer()
+      .text("type ")
+      .text(decl.name)
+      .text(" = struct {")
+      .append(std::move(fields), kIndentWidth)
+      .text("};");
+}
+
 Buffer Formatter::visit(MapDeclStatement& decl)
 {
   std::stringstream bpf_type;
@@ -1248,6 +1269,9 @@ Buffer Formatter::visit(Program& program)
   }
   for (auto* cstmt : program.c_statements) {
     top_level.emplace(cstmt->loc->current, cstmt);
+  }
+  for (auto* decl : program.type_decls) {
+    top_level.emplace(decl->loc->current, decl);
   }
   for (auto* map_decl : program.map_decls) {
     top_level.emplace(map_decl->loc->current, map_decl);

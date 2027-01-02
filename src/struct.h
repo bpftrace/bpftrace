@@ -1,6 +1,7 @@
 #pragma once
 
 #include <cereal/access.hpp>
+#include <limits>
 #include <map>
 #include <memory>
 #include <optional>
@@ -122,7 +123,8 @@ struct Struct {
 
   static std::shared_ptr<Struct> CreateRecord(
       const std::vector<SizedType> &fields,
-      const std::vector<std::string_view> &field_names);
+      const std::vector<std::string_view> &field_names,
+      size_t max_size = std::numeric_limits<size_t>::max());
   static std::shared_ptr<Struct> CreateTuple(
       const std::vector<SizedType> &fields);
   void Dump(std::ostream &os);

@@ -70,6 +70,7 @@ public:
   void visit(ExprStatement &expr);
   void visit(AssignVarStatement &assignment);
   void visit(VarDeclStatement &decl);
+  void visit(TypeDecl &decl);
   void visit(Probe &probe);
   void visit(Program &program);
 
@@ -1228,6 +1229,17 @@ void TypeChecker::visit(AssignVarStatement &assignment)
 
   if (type_map_.type(assignment.var()).IsNoneTy()) {
     assignment.addError() << "Invalid expression for assignment";
+  }
+}
+
+void TypeChecker::visit(TypeDecl &decl)
+{
+  for (const auto &field : decl.fields) {
+    auto type = type_map_.type(field.type);
+    while (type.IsArrayTy()) {
+      type = type.GetElementTy();
+    }
+    check_string_size(*field.type, type);
   }
 }
 

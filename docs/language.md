@@ -2078,6 +2078,37 @@ interval:s:1 {
 }
 ```
 
+A top-level declaration gives a name to a record with one or more fields. Use
+the name in a scratch variable declaration when several probes need the same
+fields and layout.
+
+```bpftrace
+type Request = struct {
+  device: string[16],
+  bytes: uint64,
+};
+
+begin {
+  let $r: Request = (bytes=4096, device="sda");
+  @requests[1] = $r;
+  print($r.device);  // sda
+}
+```
+
+The declaration fixes the field order and sizes. An initializer supplies each
+field by name, in any order. Records with the same fields and compatible types
+can be assigned to each other even if their declarations have different names.
+Use `sizeof(Request)` or `offsetof(Request, bytes)` to inspect the layout
+without creating a value.
+
+A field can itself have a named record type. Declarations are visible throughout
+the script, including those brought in by an `import`. Record types cannot
+refer to themselves, directly or through another declaration.
+
+A bare `string` field reserves `max_strlen` bytes. Use `string[N]` to select a
+smaller capacity, including the terminating null byte. Stack fields use
+`kstack_t` or `ustack_t` for a stack collected with the default mode and depth.
+
 ### Type Conversion
 
 Integer and pointer types can be converted using explicit type conversion with an expression like:

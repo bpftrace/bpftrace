@@ -59,10 +59,12 @@ bool Bitfield::operator!=(const Bitfield &other) const
 }
 
 // Creates a struct or tuple with the given field types.
-// If field_names is empty then all fields with be created without names.
+// If field_names is empty, create unnamed fields. Returns nullptr when the
+// layout exceeds max_size.
 std::shared_ptr<Struct> Struct::CreateRecord(
     const std::vector<SizedType> &fields,
-    const std::vector<std::string_view> &field_names)
+    const std::vector<std::string_view> &field_names,
+    size_t max_size)
 {
   assert(field_names.empty() || field_names.size() == fields.size());
 
@@ -90,10 +92,16 @@ std::shared_ptr<Struct> Struct::CreateRecord(
     });
 
     offset += size + ((align - (size % align)) % align);
+    if (static_cast<size_t>(offset) > max_size) {
+      return nullptr;
+    }
   }
 
   auto padding = (struct_align - (offset % struct_align)) % struct_align;
 
+  if (static_cast<size_t>(offset + padding) > max_size) {
+    return nullptr;
+  }
   record->size = offset + padding;
   record->align = struct_align;
 

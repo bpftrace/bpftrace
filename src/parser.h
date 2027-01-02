@@ -33,6 +33,7 @@ private:
   ast::Macro *parse_macro();
   ast::Expression parse_macro_arg();
   ast::MapDeclStatement *parse_map_decl_stmt();
+  ast::TypeDecl *parse_type_decl();
   ast::Config *parse_config();
   void skip_config_block(const std::string &err_msg);
   ast::Probe *parse_probe();

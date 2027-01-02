@@ -10,6 +10,8 @@ and this project adheres to
 
 #### Breaking Changes
 #### Added
+- Declare reusable record types with `type Request = struct { bytes: uint64 };`.
+  - [#5579](https://github.com/bpftrace/bpftrace/pull/5579)
 - stdlib: Add `has_field` to check if a struct or record has a field, e.g. `has_field(struct task_struct, mm)`.
   - [#5556](https://github.com/bpftrace/bpftrace/pull/5556)
 - Add `is_big_endian()` to check the host byte order at compile time.

@@ -2759,17 +2759,21 @@ ScopedExpr CodegenLLVM::visit(IfExpr &if_expr)
   } else {
     b_.SetInsertPoint(left_block);
     auto scoped_left = visit(if_expr.left);
-    b_.CreateMemcpyBPF(buf,
-                       scoped_left.value(),
-                       type_map_.type(&if_expr).GetSize());
+    createVariableStore(type_map_.type(if_expr.left),
+                        scoped_left.value(),
+                        type_map_.type(&if_expr),
+                        buf,
+                        if_expr.left.loc());
 
     b_.CreateBr(lazy_done());
 
     b_.SetInsertPoint(right_block);
     auto scoped_right = visit(if_expr.right);
-    b_.CreateMemcpyBPF(buf,
-                       scoped_right.value(),
-                       type_map_.type(&if_expr).GetSize());
+    createVariableStore(type_map_.type(if_expr.right),
+                        scoped_right.value(),
+                        type_map_.type(&if_expr),
+                        buf,
+                        if_expr.right.loc());
 
     b_.CreateBr(lazy_done());
 
@@ -3362,6 +3366,16 @@ void CodegenLLVM::createVariableStore(const SizedType &src_type,
     }
 
     return;
+  }
+
+  if (src_type.IsBufferTy() && src_type.GetSize() < dst_type.GetSize()) {
+    // All bytes of a record participate in map key comparisons.
+    auto *tail = b_.CreateGEP(b_.getInt8Ty(),
+                              dst,
+                              { b_.getInt64(src_type.GetSize()) });
+    b_.CreateMemsetBPF(tail,
+                       b_.getInt8(0),
+                       dst_type.GetSize() - src_type.GetSize());
   }
 
   if (recursing) {

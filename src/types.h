@@ -624,7 +624,8 @@ public:
                                  std::weak_ptr<Struct> record);
   friend SizedType CreateInteger(size_t bits, bool is_signed);
   friend SizedType CreateTuple(std::shared_ptr<Struct> &&tuple);
-  friend SizedType CreateRecord(std::shared_ptr<Struct> &&record);
+  friend SizedType CreateRecord(std::shared_ptr<Struct> &&record,
+                                std::string name);
 };
 
 // Type helpers
@@ -655,7 +656,7 @@ SizedType CreateCStruct(const std::string &name,
                         std::shared_ptr<Struct> &&record);
 SizedType CreateCStruct(const std::string &name, std::weak_ptr<Struct> record);
 SizedType CreateTuple(std::shared_ptr<Struct> &&tuple);
-SizedType CreateRecord(std::shared_ptr<Struct> &&record);
+SizedType CreateRecord(std::shared_ptr<Struct> &&record, std::string name = {});
 
 SizedType CreateStack(bool kernel, StackType st = StackType());
 

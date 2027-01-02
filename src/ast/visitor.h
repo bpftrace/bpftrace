@@ -93,6 +93,13 @@ public:
   {
     return visitImpl(comptime.expr);
   }
+  R visit(TypeDecl &decl)
+  {
+    for (const auto &field : decl.fields) {
+      visitImpl(field.type);
+    }
+    return default_value();
+  }
   R visit([[maybe_unused]] MapDeclStatement &decl)
   {
     return default_value();
@@ -256,6 +263,7 @@ public:
     visitImpl(program.config);
     visitImpl(program.imports);
     visitImpl(program.macros);
+    visitImpl(program.type_decls);
     visitImpl(program.map_decls);
     visitImpl(program.probes);
     return default_value();

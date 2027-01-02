@@ -268,6 +268,7 @@ class Config;
 class CStatement;
 class Macro;
 class MapDeclStatement;
+class TypeDecl;
 class Probe;
 class RootImport;
 
@@ -276,7 +277,8 @@ class RootStatement : public VariantNode<Config,
                                          CStatement,
                                          Probe,
                                          Macro,
-                                         MapDeclStatement> {
+                                         MapDeclStatement,
+                                         TypeDecl> {
 public:
   using VariantNode::VariantNode;
   RootStatement() : RootStatement(static_cast<Probe *>(nullptr)) {};
@@ -1942,6 +1944,57 @@ public:
 };
 using CStatementList = std::vector<CStatement *>;
 
+class TypeDecl : public Node {
+public:
+  struct Field {
+    std::string name;
+    ParsedType *type;
+
+    bool operator==(const Field &other) const
+    {
+      return name == other.name && *type == *other.type;
+    }
+    std::strong_ordering operator<=>(const Field &other) const
+    {
+      if (auto cmp = name <=> other.name; cmp != 0)
+        return cmp;
+      return *type <=> *other.type;
+    }
+  };
+
+  TypeDecl(ASTContext &ctx,
+           Location &&loc,
+           std::string name,
+           std::vector<Field> fields)
+      : Node(ctx, std::move(loc)),
+        name(std::move(name)),
+        fields(std::move(fields))
+  {
+  }
+  TypeDecl(ASTContext &ctx, const Location &loc, const TypeDecl &other)
+      : Node(ctx, loc + other.loc), name(other.name)
+  {
+    for (const auto &field : other.fields) {
+      fields.push_back(
+          { .name = field.name, .type = clone(ctx, loc, field.type) });
+    }
+  }
+
+  bool operator==(const TypeDecl &other) const
+  {
+    return name == other.name && fields == other.fields;
+  }
+  std::strong_ordering operator<=>(const TypeDecl &other) const
+  {
+    if (auto cmp = name <=> other.name; cmp != 0)
+      return cmp;
+    return fields <=> other.fields;
+  }
+
+  std::string name;
+  std::vector<Field> fields;
+};
+
 class Program : public Node {
 public:
   explicit Program(ASTContext &ctx,
@@ -1958,7 +2011,9 @@ public:
         header(std::move(header))
   {
     for (auto &stmt : root_statements) {
-      if (auto *map_decl = stmt.as<MapDeclStatement>()) {
+      if (auto *decl = stmt.as<TypeDecl>()) {
+        type_decls.push_back(decl);
+      } else if (auto *map_decl = stmt.as<MapDeclStatement>()) {
         map_decls.push_back(map_decl);
       } else if (auto *macro = stmt.as<Macro>()) {
         macros.push_back(macro);
@@ -1972,6 +2027,7 @@ public:
         c_statements(clone(ctx, loc, other.c_statements)),
         config(clone(ctx, loc, other.config)),
         imports(clone(ctx, loc, other.imports)),
+        type_decls(clone(ctx, loc, other.type_decls)),
         map_decls(clone(ctx, loc, other.map_decls)),
         macros(clone(ctx, loc, other.macros)),
         probes(clone(ctx, loc, other.probes)),
@@ -1980,8 +2036,9 @@ public:
   bool operator==(const Program &other) const
   {
     return c_statements == other.c_statements && *config == *other.config &&
-           imports == other.imports && map_decls == other.map_decls &&
-           macros == other.macros && probes == other.probes;
+           imports == other.imports && type_decls == other.type_decls &&
+           map_decls == other.map_decls && macros == other.macros &&
+           probes == other.probes;
   }
   std::strong_ordering operator<=>(const Program &other) const
   {
@@ -1990,6 +2047,8 @@ public:
     if (auto cmp = *config <=> *other.config; cmp != 0)
       return cmp;
     if (auto cmp = imports <=> other.imports; cmp != 0)
+      return cmp;
+    if (auto cmp = type_decls <=> other.type_decls; cmp != 0)
       return cmp;
     if (auto cmp = map_decls <=> other.map_decls; cmp != 0)
       return cmp;
@@ -2001,6 +2060,7 @@ public:
   CStatementList c_statements;
   Config *config = nullptr;
   RootImportList imports;
+  std::vector<TypeDecl *> type_decls;
   MapDeclList map_decls;
   MacroList macros;
   ProbeList probes;

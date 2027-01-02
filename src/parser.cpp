@@ -130,7 +130,7 @@ Program *Parser::parse_program()
     break;
   }
 
-  // Main loop: probes, macros, and map declarations.
+  // Main loop: probes, macros, and declarations.
   while (!at_end() && !has_errors()) {
     consume_layout();
     if (at_end()) {
@@ -176,6 +176,11 @@ Program *Parser::parse_program()
         advance();
       }
       match(';');
+    } else if (kw == "type" &&
+               is_identifier_start(char_at(scan_layout(pos_ + kw.size())))) {
+      if (auto *decl = parse_type_decl()) {
+        root_stmts.emplace_back(decl);
+      }
     } else if (kw == "macro") {
       auto *macro = parse_macro();
       if (macro) {
@@ -550,6 +555,65 @@ Expression Parser::parse_macro_arg()
   auto loc = make_loc(begin_line, begin_col, line_, col_);
   auto *id = ctx_.make_node<Identifier>(loc, std::move(*ident));
   return { id };
+}
+
+TypeDecl *Parser::parse_type_decl()
+{
+  const auto start = get_current_line_col();
+  match("type");
+  auto name = consume_identifier("expected type name");
+  if (!name) {
+    return nullptr;
+  }
+  if (*name == "struct" || *name == "union" || *name == "enum" ||
+      *name == "typeof") {
+    error("expected type name, got '" + *name + "'");
+    return nullptr;
+  }
+  if (!expect('=') || !expect("struct") || !expect('{')) {
+    return nullptr;
+  }
+
+  std::vector<TypeDecl::Field> fields;
+  std::set<std::string> names;
+  consume_layout();
+  while (!at_end() && peek() != '}' && !has_errors()) {
+    const auto field_start = get_current_line_col();
+    auto field = consume_identifier("expected field name");
+    if (!field) {
+      return nullptr;
+    }
+    if (!names.insert(*field).second) {
+      error("Duplicate field '" + *field + "' in type " + *name,
+            field_start.line,
+            field_start.col,
+            line_,
+            col_);
+      return nullptr;
+    }
+    if (!expect(':')) {
+      return nullptr;
+    }
+    consume_layout();
+    auto *type = parse_type();
+    if (!type)
+      return nullptr;
+    fields.push_back({ .name = std::move(*field), .type = type });
+    if (!match(','))
+      break;
+    consume_layout();
+  }
+  if (fields.empty()) {
+    error("expected a field in record type");
+    return nullptr;
+  }
+  if (!expect('}') || !expect(';')) {
+    return nullptr;
+  }
+
+  return ctx_.make_node<TypeDecl>(make_loc(start.line, start.col, line_, col_),
+                                  std::move(*name),
+                                  std::move(fields));
 }
 
 MapDeclStatement *Parser::parse_map_decl_stmt()
@@ -2385,15 +2449,9 @@ std::optional<Expression> Parser::try_parse_record(int begin_line,
     return std::nullopt;
   }
 
-  size_t id_start = p;
   p = scan_identifier_end(p);
-  size_t id_end = p;
   p = scan_layout(p);
   if (char_at(p) != '=' || char_at(p + 1) == '=') {
-    return std::nullopt;
-  }
-
-  if (is_builtin(view(id_start, id_end))) {
     return std::nullopt;
   }
 
