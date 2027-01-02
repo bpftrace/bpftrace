@@ -113,6 +113,8 @@ and this project adheres to
   - [#5553](https://github.com/bpftrace/bpftrace/pull/5553)
 - Fix block comments that closed with a strip of stars (e.g., `****/`), which caused the rest of the file to be treated as a single comment.
   - [#5535](https://github.com/bpftrace/bpftrace/pull/5535)
+- Fix crash when an `if` block ends without a semicolon, e.g. `if (pid) { @x++ } exit();`.
+  - [#5564](https://github.com/bpftrace/bpftrace/pull/5564)
 - Evaluate the first operand of the short ternary (`a ?: b`) only once.
   - [#5547](https://github.com/bpftrace/bpftrace/pull/5547)
 - Fix `has_cpid()` returning the opposite value of whether a child exists

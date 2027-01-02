@@ -184,3 +184,23 @@ test:ternary_empty_2nd_operand_promoted
   }
 }
 
+test:if_no_semicolon
+{
+  @if_no_semicolon = 1;
+  if (@if_no_semicolon == 1) {
+    @if_no_semicolon++
+  }
+  if (@if_no_semicolon == 1) {
+    @if_no_semicolon++
+  } else if (@if_no_semicolon == 2) {
+    @if_no_semicolon++
+  }
+  if (@if_no_semicolon == 3) {
+    @if_no_semicolon++
+  } else {
+    print(1)
+  }
+  if (@if_no_semicolon != 4) {
+    return 1;
+  }
+}

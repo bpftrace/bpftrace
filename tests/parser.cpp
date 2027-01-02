@@ -1064,6 +1064,31 @@ TEST(Parser, if_block)
                         None())) })));
 }
 
+TEST(Parser, if_block_no_semicolon)
+{
+  auto block = [] {
+    return Block({ ExprStatement(Unop(Operator::POST_INCREMENT, Map("@x"))) },
+                 None());
+  };
+
+  for (const std::string end : { "", ";" }) {
+    test("kprobe:f { if (pid) { @x++ }" + end + " exit(); }",
+         Program().WithProbe(
+             Probe({ "kprobe:f" },
+                   { ExprStatement(If(Builtin("pid"), block(), None())),
+                     ExprStatement(Call("exit", {})) })));
+
+    test("kprobe:f { if (pid) { @x++ } else if (tid) { @x++ } else { @x++ }" +
+             end + " exit(); }",
+         Program().WithProbe(
+             Probe({ "kprobe:f" },
+                   { ExprStatement(If(Builtin("pid"),
+                                      block(),
+                                      If(Builtin("tid"), block(), block()))),
+                     ExprStatement(Call("exit", {})) })));
+  }
+}
+
 TEST(Parser, if_stmt_if)
 {
   test("kprobe:sys_open { if (pid > 10000) { printf(\"%d is high\\n\", pid); } "
