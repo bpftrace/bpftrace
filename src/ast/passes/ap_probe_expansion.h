@@ -18,6 +18,7 @@ namespace bpftrace::ast {
 //                       using the kprobe.session mechanism
 enum class ExpansionType {
   NONE,
+  SINGLE, // An exact attach point that cannot share a session program.
   FULL,
   MULTI,
   SESSION,

@@ -3403,6 +3403,7 @@ bool Parser::is_builtin(std::string_view name)
     "__builtin_kfunc_exist",
     "__builtin_ncpus",
     "__builtin_probe",
+    "__builtin_probe_info",
     "__builtin_probetype",
     "__builtin_retval",
     "__builtin_safe_mode",

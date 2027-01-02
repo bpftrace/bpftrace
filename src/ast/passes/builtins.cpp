@@ -72,6 +72,14 @@ private:
               ? "none"
               : probe_->attach_points.front()->name());
     }
+    if (ident == "__builtin_probe_info") {
+      if (!probe_ || probe_->attach_points.empty()) {
+        return make_record(ast_,
+                           loc,
+                           { { "type", ast_.make_node<String>(loc, "none") } });
+      }
+      return expand_probe_info(*probe_->attach_points.front(), loc);
+    }
     if (ident == "__builtin_probetype") {
       return ast_.make_node<String>(
           loc,
@@ -90,6 +98,92 @@ private:
     }
 
     return std::nullopt;
+  }
+
+  Expression expand_probe_info(const AttachPoint &ap, const Location &loc)
+  {
+    std::vector<std::pair<std::string, Expression>> fields;
+    auto add_str = [&](const char *key, const std::string &value) {
+      fields.emplace_back(key, ast_.make_node<String>(loc, value));
+    };
+    auto add_int = [&](const char *key, uint64_t value) {
+      fields.emplace_back(key, ast_.make_node<Integer>(loc, value));
+    };
+
+    add_str("type", ap.provider);
+    switch (probetype(ap.provider)) {
+      case ProbeType::tracepoint:
+        add_str("category", ap.target);
+        add_str("event", ap.func);
+        break;
+      case ProbeType::rawtracepoint:
+        add_str("module", ap.target);
+        add_str("event", ap.func);
+        break;
+      case ProbeType::kprobe:
+      case ProbeType::kretprobe:
+        add_str("module", ap.target);
+        add_str("function", ap.func);
+        add_int("offset", ap.func_offset);
+        add_int("address", ap.address);
+        break;
+      case ProbeType::fentry:
+      case ProbeType::fexit:
+        add_str("module", ap.target);
+        add_str("function", ap.func);
+        if (ap.target == "bpf") {
+          add_int("program_id", ap.bpf_prog_id);
+        }
+        break;
+      case ProbeType::uprobe:
+      case ProbeType::uretprobe:
+        add_str("binary", ap.target);
+        add_str("function", ap.func);
+        add_str("language", ap.lang);
+        add_int("offset", ap.func.empty() ? ap.address : ap.func_offset);
+        break;
+      case ProbeType::usdt:
+        add_str("binary", ap.target);
+        add_str("namespace", ap.ns);
+        add_str("name", ap.func);
+        break;
+      case ProbeType::software:
+      case ProbeType::hardware:
+        add_str("event", ap.target);
+        add_int("count", ap.freq);
+        break;
+      case ProbeType::profile:
+      case ProbeType::interval:
+        add_str("unit", ap.target);
+        add_int("count", ap.freq);
+        break;
+      case ProbeType::watchpoint:
+        add_int("address", ap.address);
+        add_int("length", ap.len);
+        add_str("mode", ap.mode);
+        break;
+      case ProbeType::iter:
+        add_str("name", ap.func);
+        add_str("pin", ap.pin);
+        break;
+      case ProbeType::test:
+      case ProbeType::benchmark:
+        add_str("name", ap.target);
+        break;
+      case ProbeType::special:
+        if (ap.provider == "self") {
+          add_str("signal", ap.func);
+        }
+        break;
+      case ProbeType::invalid:
+        break;
+    }
+    if (!ap.source_file.empty()) {
+      add_str("file", ap.source_file);
+      add_int("line", ap.line_num);
+      add_int("column", ap.col_num);
+    }
+    return make_record(ast_, loc, std::move(fields));
   }
 
   std::optional<Expression> expand_config(const Location &loc)

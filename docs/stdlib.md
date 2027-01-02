@@ -1297,6 +1297,43 @@ fentry:vmlinux:vm_area_free {
 ```
 
 
+### probe_info
+
+Returns the named components of the current attach point.
+
+- `Record probe_info()`
+- `Record probe_info`
+
+`type` is the probe provider, such as `tracepoint` or `kretprobe`.
+The remaining fields depend on the provider.
+
+| Provider | Fields |
+| --- | --- |
+| tracepoint | category, event |
+| rawtracepoint | module, event |
+| kprobe, kretprobe | module, function, offset, address |
+| fentry, fexit | module, function, program_id (for BPF programs) |
+| uprobe, uretprobe | binary, function, language, offset |
+| usdt | binary, namespace, name |
+| hardware, software | event, count |
+| profile, interval | unit, count |
+| watchpoint | address, length, mode |
+| iter | name, pin |
+| test, bench | name |
+| self | signal |
+
+Source location probes also provide `file`, `line` and `column`. String
+fields without a value are empty. For uprobes, `offset` is relative to
+the function when one is named. A wildcard can generate a separate BPF
+program for each match so the record identifies the actual attach point.
+
+```bpftrace
+tracepoint:syscalls:sys_enter_* {
+  @[probe_info.event] = count();
+}
+```
+
+
 ### probetype
 
 Returns the type of the current probe.
