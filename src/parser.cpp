@@ -1718,16 +1718,7 @@ Expression Parser::parse_condition()
   consume_layout();
   auto [begin_line, begin_col] = get_current_line_col();
 
-  Expression cond;
-
-  if (match("comptime")) {
-    auto expr = parse_expression();
-    auto loc = make_loc(begin_line, begin_col, line_, col_);
-    auto *ct = ctx_.make_node<Comptime>(loc, std::move(expr));
-    cond = Expression(ct);
-  } else {
-    cond = parse_expression();
-  }
+  auto cond = parse_expression();
 
   Expression *condition_expr = &cond;
 
@@ -2195,9 +2186,9 @@ Expression Parser::parse_primary()
     return { if_node };
   }
 
-  // comptime expr
+  // comptime consumes a full expression.
   if (match("comptime")) {
-    auto expr = parse_unary();
+    auto expr = parse_expression();
     auto loc = make_loc(begin_line, begin_col, line_, col_);
     auto *ct = ctx_.make_node<Comptime>(loc, std::move(expr));
     return { ct };

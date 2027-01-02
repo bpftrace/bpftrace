@@ -235,19 +235,14 @@ std::ostream& operator<<(std::ostream& out, const Buffer& buffer)
 
 static bool is_primitive(const Expression& expr)
 {
-  if (expr.is<Integer>() || expr.is<NegativeInteger>() || expr.is<String>() ||
-      expr.is<Boolean>() || expr.is<PositionalParameter>() ||
-      expr.is<PositionalParameterCount>() || expr.is<None>() ||
-      expr.is<Identifier>() || expr.is<Builtin>() || expr.is<Variable>() ||
-      expr.is<FieldPath>() || expr.is<ArrayAccess>() ||
-      expr.is<TupleAccess>() || expr.is<MapAccess>() || expr.is<Call>() ||
-      expr.is<Map>() || expr.is<FieldAccess>()) {
-    return true;
-  }
-  if (auto* comptime = expr.as<Comptime>()) {
-    return is_primitive(comptime->expr);
-  }
-  return false;
+  return expr.is<Integer>() || expr.is<NegativeInteger>() ||
+         expr.is<String>() || expr.is<Boolean>() ||
+         expr.is<PositionalParameter>() ||
+         expr.is<PositionalParameterCount>() || expr.is<None>() ||
+         expr.is<Identifier>() || expr.is<Builtin>() || expr.is<Variable>() ||
+         expr.is<FieldPath>() || expr.is<ArrayAccess>() ||
+         expr.is<TupleAccess>() || expr.is<MapAccess>() || expr.is<Call>() ||
+         expr.is<Map>() || expr.is<FieldAccess>();
 }
 
 Buffer Formatter::visit(CStatement& cstmt)

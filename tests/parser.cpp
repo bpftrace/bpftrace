@@ -4286,6 +4286,26 @@ TEST(Parser, if_block_parenthesized_subexpression_condition)
                      { AssignVarStatement(Variable("$x"), Integer(1)) })) })));
 }
 
+TEST(Parser, comptime_expression_precedence)
+{
+  const auto operand = Binop(Operator::PLUS,
+                             Integer(1),
+                             Binop(Operator::MUL, Integer(2), Integer(3)));
+  test(R"(begin {
+    comptime 1 + 2 * 3;
+    2 * comptime 1 + 2 * 3;
+    comptime 1 ? 2 : 3;
+    (comptime 1) + pid;
+  })",
+       Program().WithProbe(Probe(
+           { "begin" },
+           { ExprStatement(Comptime(operand)),
+             ExprStatement(Binop(Operator::MUL, Integer(2), Comptime(operand))),
+             ExprStatement(Comptime(If(Integer(1), Integer(2), Integer(3)))),
+             ExprStatement(Binop(
+                 Operator::PLUS, Comptime(Integer(1)), Builtin("pid"))) })));
+}
+
 TEST(Parser, if_block_comptime_binary_condition)
 {
   test(R"(begin { if comptime 1 > 2 { $x = 1; } })",

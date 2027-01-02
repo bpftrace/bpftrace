@@ -35,7 +35,7 @@ macro __signal(expr, is_tid)
     errorf("%s expects an integer between 1 and 64 (inclusive). Got %d",
            is_tid ? "signal_thread()" : "signal()", $sig);
   } else {
-    $ret = comptime is_tid
+    $ret = (comptime is_tid)
     ? helper::bpf_send_signal_thread($sig)
     : helper::bpf_send_signal($sig);
     if ($ret != 0) {
