@@ -10,6 +10,8 @@ and this project adheres to
 
 #### Breaking Changes
 #### Added
+- Add `probe_info` to access named attach point components such as a tracepoint's category and event.
+  - [#5576](https://github.com/bpftrace/bpftrace/pull/5576)
 - stdlib: Add `has_field` to check if a struct or record has a field, e.g. `has_field(struct task_struct, mm)`.
   - [#5556](https://github.com/bpftrace/bpftrace/pull/5556)
 - Add `is_big_endian()` to check the host byte order at compile time.

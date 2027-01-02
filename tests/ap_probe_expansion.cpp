@@ -133,6 +133,24 @@ TEST(ap_probe_expansion, probe_builtin)
        true);
 }
 
+TEST(ap_probe_expansion, probe_info_wildcard)
+{
+  test("kprobe:sys_* { __builtin_probe_info }",
+       { "kprobe:sys_read", "kprobe:sys_write" },
+       {},
+       _,
+       true);
+}
+
+TEST(ap_probe_expansion, probe_info_prevents_session)
+{
+  test("kprobe:sys_read {} kretprobe:sys_read { __builtin_probe_info }",
+       { "kprobe:sys_read", "kretprobe:sys_read" },
+       {},
+       _,
+       true);
+}
+
 TEST(ap_probe_expansion, kprobe_wildcard_no_matches)
 {
   test("kprobe:sys_read,kprobe:not_here_*,kprobe:sys_write {}",

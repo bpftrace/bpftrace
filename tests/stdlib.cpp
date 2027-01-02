@@ -476,6 +476,35 @@ begin { @x[1] = hist(10); print(@x[1]); }
 )" });
 }
 
+TEST_F(StdlibTest, probe_info)
+{
+  test(R"(t:sched:sched_one {
+    static_assert(probe_info.type == "tracepoint");
+    static_assert(probe_info().category == "sched");
+    static_assert(probe_info.event == "sched_one");
+  })");
+  test(R"(k:kernel_mod_1:mod_func_1+4 {
+    static_assert(probe_info.module == "kernel_mod_1");
+    static_assert(probe_info.function == "mod_func_1");
+    static_assert(probe_info.offset == 4);
+  })");
+  test(R"(uprobe:/bin/sh:first_open+1 {
+    static_assert(probe_info.binary == "/bin/sh");
+    static_assert(probe_info.function == "first_open");
+    static_assert(probe_info.offset == 1);
+  })");
+  test(R"(usdt:/bin/sh:prov1:tp1 {
+    static_assert(probe_info.namespace == "prov1");
+    static_assert(probe_info.name == "tp1");
+  })");
+  test(R"(profile:hz:99 {
+    static_assert(probe_info.unit == "hz");
+    static_assert(probe_info.count == 99);
+  })");
+  test("begin { print(probe_info.function); }",
+       Error{ "Record does not contain a field named 'function'" });
+}
+
 TEST_F(StdlibTest, print_non_map)
 {
   test(R"(begin { print(1) })");

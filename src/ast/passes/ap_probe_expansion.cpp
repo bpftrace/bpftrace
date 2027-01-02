@@ -124,6 +124,15 @@ void ExpansionAnalyser::visit(Builtin &builtin)
   if (builtin.ident == "__builtin_probe") {
     for (auto *ap : probe_->attach_points)
       result_.set_expansion(*ap, ExpansionType::FULL);
+  } else if (builtin.ident == "__builtin_probe_info") {
+    for (auto *ap : probe_->attach_points) {
+      auto expansion = result_.get_expansion(*ap);
+      if (expansion == ExpansionType::NONE) {
+        result_.set_expansion(*ap, ExpansionType::SINGLE);
+      } else if (expansion == ExpansionType::MULTI) {
+        result_.set_expansion(*ap, ExpansionType::FULL);
+      }
+    }
   }
 }
 
@@ -417,6 +426,7 @@ void ProbeAndApExpander::visit(AttachPointList &aps)
         }
         break;
       }
+      case ExpansionType::SINGLE:
       case ExpansionType::NONE: {
         auto pt = probetype(ap->provider);
         bool is_kprobe = pt == ProbeType::kprobe || pt == ProbeType::kretprobe;
