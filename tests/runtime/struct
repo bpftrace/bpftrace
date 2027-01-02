@@ -61,6 +61,21 @@ PROG struct foo { unsigned short a; unsigned short b:8, c:8; } begin { $val = (u
 EXPECT { .a = 513, .b = 3, .c = 4 }
 ARCH le
 
+NAME struct with signed bitfield
+PROG struct foo { int a:4, b:8; unsigned int c:4; } begin { $val = (uint32)0xfd9f; $f = *(struct foo *)(&$val); print($f); }
+EXPECT { .a = -1, .b = -39, .c = 15 }
+ARCH le
+
+NAME signed bitfield access
+PROG struct foo { int a:4, b:8; unsigned int c:4; } begin { $val = (uint32)0xfd9f; $f = (struct foo *)(&$val); print(($f.a, $f.b, $f.c, $f.a < 0)); }
+EXPECT (-1, -39, 15, true)
+ARCH le
+
+NAME struct map value signed bitfield access
+PROG struct foo { int a:4, b:8; unsigned int c:4; } begin { $val = (uint32)0xfd9f; @f = *(struct foo *)(&$val); print((@f.a, @f.b, @f.c)); }
+EXPECT (-1, -39, 15)
+ARCH le
+
 NAME struct map value bitfield access
 PROG struct foo { unsigned short a; unsigned short b:8, c:8; } begin { $val = (uint32)0x04030201; @f = *(struct foo *)(&$val); print((@f.a, @f.b, @f.c)); }
 EXPECT (513, 3, 4)

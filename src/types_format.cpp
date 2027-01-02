@@ -162,6 +162,7 @@ Result<output::Primitive> format(BPFtrace &bpftrace,
 
         if (field.bitfield) {
           auto bf = *field.bitfield;
+          const bool is_signed = field.type.IsSigned();
           auto raw = elem_data;
           elem_data = util::OpaqueValue::alloc(
               field.type.GetSize(), [&](char *data) {
@@ -170,16 +171,20 @@ Result<output::Primitive> format(BPFtrace &bpftrace,
               });
           switch (field.type.GetIntBitWidth()) {
             case 64:
-              elem_data = bf.to_opaque<uint64_t>(elem_data);
+              elem_data = is_signed ? bf.to_opaque<int64_t>(elem_data)
+                                    : bf.to_opaque<uint64_t>(elem_data);
               break;
             case 32:
-              elem_data = bf.to_opaque<uint32_t>(elem_data);
+              elem_data = is_signed ? bf.to_opaque<int32_t>(elem_data)
+                                    : bf.to_opaque<uint32_t>(elem_data);
               break;
             case 16:
-              elem_data = bf.to_opaque<uint16_t>(elem_data);
+              elem_data = is_signed ? bf.to_opaque<int16_t>(elem_data)
+                                    : bf.to_opaque<uint16_t>(elem_data);
               break;
             case 8:
-              elem_data = bf.to_opaque<uint8_t>(elem_data);
+              elem_data = is_signed ? bf.to_opaque<int8_t>(elem_data)
+                                    : bf.to_opaque<uint8_t>(elem_data);
               break;
             default:
               // This type cannot be handled.

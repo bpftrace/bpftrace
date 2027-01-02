@@ -42,4 +42,26 @@ TEST(bitfield, to_opaque_boundary)
             bpftrace::util::OpaqueValue::from<uint32_t>(0xc));
 }
 
+TEST(bitfield, to_opaque_signed)
+{
+  // -1 in 4 bits, -39 in 8 bits and 7 in 4 bits
+  auto data = bpftrace::util::OpaqueValue::from<int32_t>(0x7d9f);
+  EXPECT_EQ((bpftrace::Bitfield{ 4, 0, 0xf }.to_opaque<int32_t>(data)),
+            bpftrace::util::OpaqueValue::from<int32_t>(-1));
+  EXPECT_EQ((bpftrace::Bitfield{ 4, 4, 0xff }.to_opaque<int32_t>(data)),
+            bpftrace::util::OpaqueValue::from<int32_t>(-39));
+  EXPECT_EQ((bpftrace::Bitfield{ 4, 12, 0xf }.to_opaque<int32_t>(data)),
+            bpftrace::util::OpaqueValue::from<int32_t>(7));
+  EXPECT_EQ((bpftrace::Bitfield{ 4, 4, 0xff }.to_opaque<uint32_t>(data)),
+            bpftrace::util::OpaqueValue::from<uint32_t>(217));
+
+  // other data types, and a field as wide as its type
+  data = bpftrace::util::OpaqueValue::from<int8_t>(0x30);
+  EXPECT_EQ((bpftrace::Bitfield{ 1, 4, 0x3 }.to_opaque<int8_t>(data)),
+            bpftrace::util::OpaqueValue::from<int8_t>(-1));
+  data = bpftrace::util::OpaqueValue::from<int64_t>(-5);
+  EXPECT_EQ((bpftrace::Bitfield{ 8, 0, UINT64_MAX }.to_opaque<int64_t>(data)),
+            bpftrace::util::OpaqueValue::from<int64_t>(-5));
+}
+
 } // namespace bpftrace::test::bitfield
