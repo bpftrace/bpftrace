@@ -1,5 +1,6 @@
 #include "bpffeature.h"
 
+#include <algorithm>
 #include <bpf/bpf.h>
 #include <bpf/btf.h>
 #include <bpf/libbpf.h>
@@ -314,6 +315,26 @@ bool BPFfeature::has_d_path()
   return *has_d_path_;
 }
 
+bool BPFfeature::has_bpf_lsm()
+{
+  if (has_bpf_lsm_.has_value()) {
+    return *has_bpf_lsm_;
+  }
+
+  // If securityfs isn't available we can't tell so fail open and let the
+  // verifier tell us
+  std::ifstream file("/sys/kernel/security/lsm");
+  std::string lsms;
+  if (!file.good() || !std::getline(file, lsms)) {
+    has_bpf_lsm_ = true;
+    return *has_bpf_lsm_;
+  }
+
+  auto active = util::split_string(lsms, ',');
+  has_bpf_lsm_ = std::ranges::find(active, "bpf") != active.end();
+  return *has_bpf_lsm_;
+}
+
 bool try_create_link(bpf_prog_type prog_type,
                      const std::string_view prog_name,
                      bpf_attach_type expected_attach_type,
@@ -464,6 +485,7 @@ std::string BPFfeature::report()
     { "kprobe_multi", to_str(has_kprobe_multi()) },
     { "uprobe_multi", to_str(has_uprobe_multi()) },
     { "kprobe_session", to_str(has_kprobe_session()) },
+    { "lsm", to_str(has_bpf_lsm()) },
   };
 
   buf << "Kernel helpers" << std::endl;

@@ -248,6 +248,9 @@ AttachPoint *AttachPoint::create_expansion_copy(ASTContext &ctx,
       ap->target = util::erase_prefix(ap->func);
       ap->ns = util::erase_prefix(ap->func);
       break;
+    case ProbeType::lsm:
+      ap->func = match;
+      break;
     case ProbeType::watchpoint:
     case ProbeType::software:
     case ProbeType::hardware:
@@ -291,6 +294,7 @@ bool AttachPoint::check_available(const std::string &identifier) const
       case ProbeType::fexit:
       case ProbeType::iter:
       case ProbeType::rawtracepoint:
+      case ProbeType::lsm:
         return false;
     }
   } else if (identifier == "__builtin_uaddr") {
@@ -315,6 +319,7 @@ bool AttachPoint::check_available(const std::string &identifier) const
       case ProbeType::fexit:
       case ProbeType::iter:
       case ProbeType::rawtracepoint:
+      case ProbeType::lsm:
         return false;
     }
   } else if (identifier == "skboutput") {

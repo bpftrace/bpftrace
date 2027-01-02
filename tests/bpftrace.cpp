@@ -752,6 +752,20 @@ TEST_F(bpftrace_btf, add_probes_rawtracepoint)
   EXPECT_EQ("rawtracepoint:vmlinux:event_rt", probe.name);
 }
 
+TEST_F(bpftrace_btf, add_probes_lsm)
+{
+  auto bpftrace = get_mock_bpftrace();
+  parse_probe("lsm:file_open {}", *bpftrace);
+
+  ASSERT_EQ(1U, bpftrace->get_probes().size());
+  ASSERT_EQ(0U, bpftrace->get_begin_probes().size());
+
+  auto probe = bpftrace->get_probes().at(0);
+  EXPECT_EQ(ProbeType::lsm, probe.type);
+  EXPECT_EQ("file_open", probe.attach_point);
+  EXPECT_EQ("lsm:file_open", probe.name);
+}
+
 TEST(bpftrace, resolve_timestamp)
 {
   static const auto bootmode = static_cast<uint32_t>(TimestampMode::boot);
@@ -837,6 +851,19 @@ TEST(bpftrace, list_self_probe)
               ::testing::ElementsAre("self:signal:SIGUSR1"));
   EXPECT_THAT(list_probes("self:*:*"),
               ::testing::ElementsAre("self:signal:SIGUSR1"));
+}
+
+TEST_F(bpftrace_btf, list_lsm_probes)
+{
+  EXPECT_THAT(list_probes("lsm:*"),
+              ::testing::ElementsAre("lsm:file_free_security",
+                                     "lsm:file_open",
+                                     "lsm:file_permission",
+                                     "lsm:inode_xattr_skipcap"));
+  EXPECT_THAT(list_probes("lsm:file_open"),
+              ::testing::ElementsAre("lsm:file_open"));
+  EXPECT_TRUE(list_probes("lsm:vm_enough_memory").empty());
+  EXPECT_TRUE(list_probes("lsm:func_proto").empty());
 }
 
 // Test modules are extracted when module is not explicit in attachpoint

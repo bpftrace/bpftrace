@@ -90,6 +90,7 @@ void ExpansionAnalyser::visit(AttachPoint &ap)
     }
     case ProbeType::tracepoint:
     case ProbeType::rawtracepoint:
+    case ProbeType::lsm:
       if (util::has_wildcard(ap.target) || util::has_wildcard(ap.func))
         expansion = ExpansionType::FULL;
       break;

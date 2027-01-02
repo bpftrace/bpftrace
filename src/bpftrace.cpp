@@ -341,6 +341,7 @@ bool attach_reverse(const Probe &p)
     case ProbeType::fentry:
     case ProbeType::fexit:
     case ProbeType::iter:
+    case ProbeType::lsm:
       return true;
     case ProbeType::kretprobe:
     case ProbeType::tracepoint:

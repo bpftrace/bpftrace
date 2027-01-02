@@ -6,7 +6,8 @@ macro __signal(expr, is_tid)
                probetype != "uprobe" && probetype != "uretprobe" &&
                probetype != "usdt" && probetype != "tracepoint" &&
                probetype != "profile" && probetype != "fentry" &&
-               probetype != "fexit" && probetype != "rawtracepoint") {
+               probetype != "fexit" && probetype != "rawtracepoint" &&
+               probetype != "lsm") {
     fail("%s can not be used for this probetype %s",
          is_tid ? "signal_thread()" : "signal()", probetype);
   }

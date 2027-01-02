@@ -424,6 +424,37 @@ NAME tracepoint_data_loc
 PROG tracepoint:irq:irq_handler_entry { print(str(args.name)); exit(); }
 EXPECT_REGEX ..+
 
+NAME lsm
+PROG lsm:file_open { printf("SUCCESS %d\n", pid); exit(); }
+EXPECT_REGEX SUCCESS [0-9][0-9]*
+REQUIRES_FEATURE lsm
+AFTER ./testprogs/syscall openat
+
+NAME lsm_wildcard
+PROG lsm:file_ope* { printf("SUCCESS %d\n", pid); exit(); }
+EXPECT_REGEX SUCCESS [0-9][0-9]*
+REQUIRES_FEATURE lsm
+AFTER ./testprogs/syscall openat
+
+NAME lsm_args
+PROG lsm:file_open /str(args.file->f_path.dentry->d_name.name) == "bpftrace_runtime_test_syscall_gen_open_temp"/ { printf("%s\n", path(args.file->f_path)); exit(); }
+EXPECT_REGEX /bpftrace_runtime_test_syscall_gen_open_temp$
+REQUIRES_FEATURE lsm
+REQUIRES_FEATURE dpath
+AFTER ./testprogs/syscall openat
+
+NAME lsm_deny
+RUN {{BPFTRACE}} --unsafe -e 'lsm:file_open /comm == "syscall" && str(args.file->f_path.dentry->d_name.name) == "bpftrace_runtime_test_syscall_gen_open_temp"/ { return -1; } tracepoint:syscalls:sys_exit_openat /comm == "syscall" && args.ret == -1/ { printf("ret %d\n", args.ret); exit(); }'
+EXPECT ret -1
+REQUIRES_FEATURE lsm
+AFTER ./testprogs/syscall openat
+
+NAME lsm_deny_requires_unsafe
+PROG lsm:file_open { return -1; }
+EXPECT_REGEX ERROR: Returning a non-zero value from an lsm probe can change the outcome of the security check
+REQUIRES_FEATURE lsm
+WILL_FAIL
+
 NAME rawtracepoint
 PROG rawtracepoint:sys_exit { printf("SUCCESS %d\n", gid); exit(); }
 EXPECT_REGEX SUCCESS [0-9][0-9]*

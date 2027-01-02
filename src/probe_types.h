@@ -32,6 +32,7 @@ enum class ProbeType {
   fexit,
   iter,
   rawtracepoint,
+  lsm,
 };
 
 std::ostream &operator<<(std::ostream &os, ProbeType type);
@@ -95,6 +96,10 @@ const std::vector<ProbeItem> PROBE_LIST = {
   { .name = "rawtracepoint",
     .aliases = { "rt" },
     .type = ProbeType::rawtracepoint,
+    .show_in_kernel_list = true },
+  { .name = "lsm",
+    .aliases = {},
+    .type = ProbeType::lsm,
     .show_in_kernel_list = true },
 };
 

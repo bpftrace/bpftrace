@@ -73,6 +73,7 @@ TEST(pid_filter_pass, add_filter)
     "fexit:f",
     "tracepoint:category:event",
     "rawtracepoint:module:event",
+    "lsm:file_open",
   };
 
   for (auto& probe : filter_probes) {

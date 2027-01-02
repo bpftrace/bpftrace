@@ -383,6 +383,28 @@ void AttachPointChecker::visit(AttachPoint &ap)
   } else if (ap.provider == "fentry" || ap.provider == "fexit") {
     if (ap.func.empty())
       ap.addError() << "fentry/fexit should specify a function";
+  } else if (ap.provider == "lsm") {
+    if (ap.func.empty())
+      ap.addError() << "lsm probe should specify a hook";
+
+    if (!bpftrace_.has_btf_data()) {
+      ap.addError() << "lsm probes require kernel BTF";
+    } else {
+      if (!bpftrace_.feature_->has_bpf_lsm()) {
+        auto &err = ap.addError();
+        err << "lsm probes require the BPF LSM to be enabled";
+        err.addHint() << "Make sure \"bpf\" is in /sys/kernel/security/lsm. "
+                         "It can be enabled with the \"lsm=\" kernel boot "
+                         "parameter.";
+      }
+
+      if (!ap.func.empty() && !util::has_wildcard(ap.func) &&
+          !bpftrace_.btf_->get_all_lsm_hooks().contains(ap.func)) {
+        auto &err = ap.addError();
+        err << "'" << ap.func << "' is not an attachable lsm hook";
+        err.addHint() << "Use 'bpftrace -l \"lsm:*\"' to list available hooks";
+      }
+    }
   } else if (ap.provider == "iter") {
     if (bpftrace_.btf_->has_data() &&
         !bpftrace_.btf_->get_all_iters().contains(ap.func)) {
@@ -579,6 +601,8 @@ AttachPointParser::State AttachPointParser::parse_attachpoint(AttachPoint &ap)
       return iter_parser();
     case ProbeType::rawtracepoint:
       return raw_tracepoint_parser();
+    case ProbeType::lsm:
+      return lsm_parser();
     case ProbeType::invalid:
       errs_ << "Invalid probe type: " << ap.provider << std::endl;
       return INVALID;
@@ -1269,6 +1293,20 @@ AttachPointParser::State AttachPointParser::raw_tracepoint_parser()
     ap_->func = parts_[1];
   }
 
+  return OK;
+}
+
+AttachPointParser::State AttachPointParser::lsm_parser()
+{
+  // lsm:hook
+  if (parts_.size() != 2) {
+    if (ap_->ignore_invalid)
+      return SKIP;
+
+    return argument_count_error(1);
+  }
+
+  ap_->func = parts_[1];
   return OK;
 }
 

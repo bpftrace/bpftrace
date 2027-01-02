@@ -70,6 +70,7 @@ std::string probetypeName(ProbeType t)
     case ProbeType::fexit:       return "fexit";    break;
     case ProbeType::iter:        return "iter";        break;
     case ProbeType::rawtracepoint: return "rawtracepoint";  break;
+    case ProbeType::lsm:         return "lsm";         break;
   }
   // clang-format on
 

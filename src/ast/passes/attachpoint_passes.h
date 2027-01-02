@@ -86,6 +86,7 @@ private:
   State fentry_parser();
   State iter_parser();
   State raw_tracepoint_parser();
+  State lsm_parser();
 
   State frequency_parser();
 

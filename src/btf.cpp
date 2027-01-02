@@ -643,6 +643,13 @@ Result<std::shared_ptr<Struct>> BTF::resolve_raw_tracepoint_args(
       func, "BTF data for the tracepoint not found");
 }
 
+Result<std::shared_ptr<Struct>> BTF::resolve_lsm_args(std::string_view hook)
+{
+  return resolve_args(std::string(LSM_BTF_PREFIX) + std::string(hook),
+                      false,
+                      false);
+}
+
 std::string BTF::get_all_traceable_funcs_from_btf(
     const symbols::KernelInfo &kernel_func_info,
     const BTFObj &btf_obj) const
@@ -1047,6 +1054,114 @@ FuncParamLists BTF::get_rawtracepoint_params(
       [this](const BTFObj &btf_obj, const std::set<std::string> &funcs) {
         return get_raw_tracepoints_params_from_btf(btf_obj, funcs);
       });
+}
+
+FuncParamLists BTF::get_lsm_params(const std::set<std::string> &hooks) const
+{
+  FuncParamLists params;
+  for (const auto &btf_obj : btf_objects) {
+    std::set<std::string> funcs;
+    for (const auto &hook : hooks) {
+      if (!params.contains(hook)) {
+        funcs.insert(btf_obj.name + ":" + std::string(LSM_BTF_PREFIX) + hook);
+      }
+    }
+    if (funcs.empty()) {
+      break;
+    }
+
+    auto mod_params = get_params_from_btf(btf_obj, funcs);
+    for (const auto &hook : hooks) {
+      auto it = mod_params.find(btf_obj.name + ":" +
+                                std::string(LSM_BTF_PREFIX) + hook);
+      if (it == mod_params.end()) {
+        continue;
+      }
+      auto &p = it->second;
+      if (!p.empty() && p.back().ends_with(" retval")) {
+        p.pop_back();
+      }
+      params.emplace(hook, std::move(p));
+    }
+  }
+  return params;
+}
+
+std::set<std::string> BTF::get_all_lsm_hooks() const
+{
+  // Hooks the verifier refuses to attach to (bpf_lsm_disabled_hooks).
+  static const std::unordered_set<std::string_view> disabled_hooks = {
+    "audit_rule_match",    "file_alloc_security", "getprocattr",
+    "getselfattr",         "inode_copy_up_xattr", "inode_getsecurity",
+    "inode_listsecurity",  "inode_need_killpriv", "ismaclabel",
+    "key_getsecurity",     "setprocattr",         "vm_enough_memory",
+    "xfrm_decode_session",
+  };
+
+  // Every LSM hook is a member of this union, which separates the hooks from
+  // other functions sharing the prefix.
+  std::unordered_set<std::string_view> hook_names;
+  for (const auto &btf_obj : btf_objects) {
+    auto id = btf__find_by_name_kind(btf_obj.btf,
+                                     "security_list_options",
+                                     BTF_KIND_UNION);
+    if (id < 0) {
+      continue;
+    }
+    const struct btf_type *t = btf__type_by_id(btf_obj.btf, id);
+    const struct btf_member *m = btf_members(t);
+    for (int i = 0; i < btf_vlen(t); i++, m++) {
+      hook_names.emplace(btf_str(btf_obj.btf, m->name_off));
+    }
+    break;
+  }
+
+  std::set<std::string> hooks;
+  for (const auto &btf_obj : btf_objects) {
+    auto id = start_id(btf_obj.btf), max = type_cnt(btf_obj.btf);
+    for (; id <= max; id++) {
+      const struct btf_type *t = btf__type_by_id(btf_obj.btf, id);
+      if (!t || !btf_is_func(t)) {
+        continue;
+      }
+
+      std::string_view name = btf_str(btf_obj.btf, t->name_off);
+      if (!name.starts_with(LSM_BTF_PREFIX)) {
+        continue;
+      }
+      name.remove_prefix(LSM_BTF_PREFIX.length());
+      if (!hook_names.contains(name) || disabled_hooks.contains(name)) {
+        continue;
+      }
+      hooks.emplace(name);
+    }
+  }
+  return hooks;
+}
+
+LsmHookReturn BTF::get_lsm_hook_return(const std::string &hook) const
+{
+  static const std::unordered_set<std::string_view> bool_hooks = {
+    "audit_rule_known",
+    "inode_xattr_skipcap",
+    "xfrm_state_pol_flow_match",
+  };
+
+  if (bool_hooks.contains(hook)) {
+    return LsmHookReturn::boolean;
+  }
+
+  auto func_id = find_id(std::string(LSM_BTF_PREFIX) + hook, BTF_KIND_FUNC);
+
+  if (func_id.btf) {
+    const struct btf_type *t = btf__type_by_id(func_id.btf, func_id.id);
+    t = btf__type_by_id(func_id.btf, t->type);
+    if (t && btf_is_func_proto(t) && t->type == 0) {
+      return LsmHookReturn::none;
+    }
+  }
+
+  return LsmHookReturn::errno_value;
 }
 
 std::set<std::string> BTF::get_all_structs_from_btf(const struct btf *btf) const

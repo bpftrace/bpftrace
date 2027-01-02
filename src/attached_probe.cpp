@@ -82,6 +82,7 @@ bpf_prog_type progtype(ProbeType t)
     case ProbeType::fexit:      return BPF_PROG_TYPE_TRACING; break;
     case ProbeType::iter:       return BPF_PROG_TYPE_TRACING; break;
     case ProbeType::rawtracepoint: return BPF_PROG_TYPE_TRACING; break;
+    case ProbeType::lsm:        return BPF_PROG_TYPE_LSM; break;
     // clang-format on
     case ProbeType::invalid:
       LOG(BUG) << "program type invalid";
@@ -1381,6 +1382,7 @@ Result<std::unique_ptr<AttachedProbe>> AttachedProbe::make(
       return AttachedHardwareProbe::make(probe, prog, pid);
     case ProbeType::fentry:
     case ProbeType::fexit:
+    case ProbeType::lsm:
       return AttachedFentryProbe::make(probe, prog);
     case ProbeType::iter:
       return AttachedIterProbe::make(probe, prog, pid);

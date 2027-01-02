@@ -37,6 +37,7 @@ bool probe_needs_pid_filter(AttachPoint *ap)
     case ProbeType::fexit:
     case ProbeType::tracepoint:
     case ProbeType::rawtracepoint:
+    case ProbeType::lsm:
       return true;
     // These probe types support passing the pid during attachment
     case ProbeType::uprobe:

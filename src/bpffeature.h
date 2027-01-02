@@ -61,6 +61,7 @@ public:
   bool has_kprobe_multi();
   bool has_kprobe_session();
   bool has_uprobe_multi();
+  bool has_bpf_lsm();
 
   std::string report();
 
@@ -78,6 +79,7 @@ protected:
   std::optional<bool> has_kprobe_multi_;
   std::optional<bool> has_kprobe_session_;
   std::optional<bool> has_uprobe_multi_;
+  std::optional<bool> has_bpf_lsm_;
   std::optional<bool> has_kernel_dwarf_;
   std::map<std::pair<bpf_func_id, bpf_prog_type>, bool> helper_allowed_;
 

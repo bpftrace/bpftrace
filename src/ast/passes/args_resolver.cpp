@@ -65,6 +65,8 @@ Result<std::shared_ptr<Struct>> ArgsResolver::resolve_args(
                                           false);
     case ProbeType::rawtracepoint:
       return bpftrace_.btf_->resolve_raw_tracepoint_args(ap.func);
+    case ProbeType::lsm:
+      return bpftrace_.btf_->resolve_lsm_args(ap.func);
     case ProbeType::tracepoint: {
       TracepointFormatParser parser(ap.target, ap.func, bpftrace_);
       auto ok = parser.parse_format_file();
