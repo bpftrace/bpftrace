@@ -149,7 +149,9 @@ test:helper_call_with_map_args
   if (helper::bpf_map_delete_elem(&@helper_call_with_map_args, &$key) != 0) {
     return 1;
   }
-  if (helper::bpf_map_delete_elem(&@helper_call_with_map_args, &$key) != (-2)) {
+  // Kernel < 6.4 zero-extends the int return of map ops, so -ENOENT from
+  // bpf_map_delete_elem can be 0xfffffffe instead of 0xfffffffffffffffe.
+  if ((int32)helper::bpf_map_delete_elem(&@helper_call_with_map_args, &$key) != (-2)) {
     return 1;
   }
 }

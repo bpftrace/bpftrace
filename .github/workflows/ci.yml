@@ -98,6 +98,13 @@ jobs:
           TOOLS_TEST_DISABLE: runqlen.bt # Need host 6.14 kernel
           # These tests either causes soft lockups in the VM or timeout consistently
           RUNTIME_TESTS_FILTER: "-basic.parallel map access:-strcontains.path"
+        - NAME: Min kernel (LLVM 23 Debug)
+          CMAKE_BUILD_TYPE: Debug
+          NIX_TARGET: .#bpftrace-llvm23
+          NIX_TARGET_KERNEL: .#kernel-6_1
+          TOOLS_TEST_DISABLE: runqlen.bt
+          # These tests either causes soft lockups in the VM or timeout consistently
+          RUNTIME_TESTS_FILTER: "-basic.parallel map access:-strcontains.path"
         - NAME: AOT (LLVM 23 Debug)
           CMAKE_BUILD_TYPE: Debug
           NIX_TARGET: .#bpftrace-llvm23

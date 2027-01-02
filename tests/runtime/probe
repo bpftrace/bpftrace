@@ -141,6 +141,7 @@ PROG kprobe:_* { } interval:s:1{ printf("SUCCESS"); exit(); }
 EXPECT_REGEX SUCCESS
 ENV BPFTRACE_MAX_PROBES=20000
 REQUIRES_FEATURE kprobe_multi
+MIN_KERNEL 6.14
 
 NAME kprobe_disallow_rcu_functions
 PROG kprobe:rcu_* { printf("SUCCESS %d\n", pid); exit(); }
@@ -189,7 +190,7 @@ REQUIRES_FEATURE kprobe_multi
 AFTER ./testprogs/syscall read
 
 NAME kprobe_offset_module
-RUN {{BPFTRACE}} -e 'kprobe:nf_tables_newtable+0x4 { printf("hit\n"); exit(); }'
+RUN {{BPFTRACE}} -e 'kprobe:nf_tables_newtable+0x14 { printf("hit\n"); exit(); }'
 AFTER nft add table bpftrace
 EXPECT hit
 ARCH x86_64

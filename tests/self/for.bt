@@ -277,12 +277,14 @@ test:variable_context_update
   @variable_context_update_map[0] = 0;
   @variable_context_update_map[1] = 1;
   $var = 123;
+  $expected = 123;
   $index = 0;
 
   for $kv : @variable_context_update_map {
-    if ($index >= 2 || ($index == 0 && $var != 123) || ($index == 1 && $var != 246)) {
+    if ($index >= 2 || $var != $expected) {
       return 1;
     }
+    $expected *= 2;
     $var *= 2;
     $index++;
   }

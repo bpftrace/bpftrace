@@ -19,6 +19,7 @@ EXPECT ++$x:0
 NAME comm from pid
 PROG iter:task { @ = comm(pid); exit() }
 EXPECT @: bpftrace
+MIN_KERNEL 6.12
 
 NAME pcomm and leader_comm for thread
 RUN {{BPFTRACE}} -e 'uprobe:./testprogs/multi_threads:stub { printf("%s %s %s\n", comm, pcomm, leader_comm); }'
