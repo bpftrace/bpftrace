@@ -1,34 +1,34 @@
 NAME pid
 PROG i:ms:1 { printf("SUCCESS %d\n", pid); exit(); }
-EXPECT_REGEX SUCCESS [0-9][0-9]*
+EXPECT_REGEX ^SUCCESS [0-9]+$
 
 NAME tid
 PROG i:ms:1 { printf("SUCCESS %d\n", tid); exit(); }
-EXPECT_REGEX SUCCESS [0-9][0-9]*
+EXPECT_REGEX ^SUCCESS [0-9]+$
 
 NAME uid
 PROG i:ms:1 { printf("SUCCESS %d\n", uid); exit(); }
-EXPECT_REGEX SUCCESS [0-9][0-9]*
+EXPECT_REGEX ^SUCCESS [0-9]+$
 
 NAME gid
 PROG i:ms:1 { printf("SUCCESS %d\n", gid); exit(); }
-EXPECT_REGEX SUCCESS [0-9][0-9]*
+EXPECT_REGEX ^SUCCESS [0-9]+$
 
 NAME nsecs
 PROG i:ms:1 { printf("SUCCESS %llu\n", nsecs); exit(); }
-EXPECT_REGEX SUCCESS [0-9]+
+EXPECT_REGEX ^SUCCESS [0-9]+$
 
 NAME elapsed
 PROG i:ms:1 { printf("SUCCESS %llu\n", elapsed); exit(); }
-EXPECT_REGEX SUCCESS [0-9]+
+EXPECT_REGEX ^SUCCESS [0-9]+$
 
 NAME numaid
 PROG i:ms:1 { printf("SUCCESS %lu\n", numaid); exit(); }
-EXPECT_REGEX SUCCESS [0-9]+
+EXPECT_REGEX ^SUCCESS [0-9]+$
 
 NAME cpu
 PROG i:ms:1 { printf("SUCCESS %lu\n", cpu); exit(); }
-EXPECT_REGEX SUCCESS [0-9]+
+EXPECT_REGEX ^SUCCESS [0-9]+$
 
 NAME ncpus
 PROG begin { printf("%ld\n", ncpus);  }
@@ -53,7 +53,7 @@ AFTER ./testprogs/syscall read
 
 NAME retval
 PROG kretprobe:vfs_read { printf("SUCCESS %d\n", retval); exit(); }
-EXPECT_REGEX SUCCESS .*
+EXPECT_REGEX ^SUCCESS -?[0-9]+$
 AFTER ./testprogs/syscall read
 
 NAME func_kprobe
@@ -132,23 +132,23 @@ BEFORE ./testprogs/uprobe_test
 
 NAME curtask
 PROG i:ms:1 { printf("SUCCESS %p\n", curtask); exit(); }
-EXPECT_REGEX SUCCESS 0x[0-9a-f]+
+EXPECT_REGEX ^SUCCESS 0x[0-9a-f]+$
 
 NAME curtask_field
 PROG struct task_struct {int x;} i:ms:1 { printf("SUCCESS %d\n", curtask.x); exit(); }
-EXPECT_REGEX SUCCESS -?[0-9][0-9]*
+EXPECT_REGEX ^SUCCESS -?[0-9]+$
 
 NAME rand
 PROG i:ms:1 { printf("SUCCESS %lu\n", rand); exit(); }
-EXPECT_REGEX SUCCESS [0-9]+
+EXPECT_REGEX ^SUCCESS [0-9]+$
 
 NAME cgroup
 PROG i:ms:1 { printf("SUCCESS %llu\n", cgroup); exit(); }
-EXPECT_REGEX SUCCESS [0-9]+
+EXPECT_REGEX ^SUCCESS [0-9]+$
 
 NAME ctx
 PROG struct x {unsigned long x}; i:ms:1 { printf("SUCCESS %lu\n", ((struct x*)ctx).x); exit(); }
-EXPECT_REGEX SUCCESS [0-9]+
+EXPECT_REGEX ^SUCCESS [0-9]+$
 
 NAME cat
 PROG i:ms:1 { cat("/proc/loadavg"); exit(); }
@@ -262,7 +262,7 @@ EXPECT Attached 3 probes
 
 NAME jiffies
 PROG i:ms:1 { printf("SUCCESS %llu\n", jiffies); exit(); }
-EXPECT_REGEX SUCCESS [0-9]+
+EXPECT_REGEX ^SUCCESS [0-9]+$
 
 NAME ustack builtin with stack_mode config
 RUN {{BPFTRACE}} -e 'config = { stack_mode=raw } uprobe:./testprogs/uprobe_test:uprobeFunction1 { @c[ustack] = 1; exit(); }'
