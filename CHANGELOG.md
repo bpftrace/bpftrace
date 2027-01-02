@@ -124,6 +124,8 @@ and this project adheres to
 #### Security
 #### Docs
 #### Tools
+- Report the correct writeback reasons in `writeback.bt`.
+  - [#5562](https://github.com/bpftrace/bpftrace/pull/5562)
 - Count successful OpenSSL reads and writes correctly in `ssllatency.bt`.
   - [#5500](https://github.com/bpftrace/bpftrace/pull/5500)
 - Report the audit flag in `capable.bt` from the kernel capability options.

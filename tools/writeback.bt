@@ -15,14 +15,14 @@
 // # ./writeback.bt
 // Attaching 4 probes...
 // Tracing writeback... Hit Ctrl-C to end.
-// TIME      DEVICE   PAGES    REASON           ms
-// 23:28:47  259:1    15791    periodic         0.005
-// 23:28:48  259:0    15792    periodic         0.004
-// 23:28:52  259:1    15784    periodic         0.003
-// 23:28:53  259:0    18682    periodic         0.003
-// 23:28:55  259:0    41970    background       326.663
-// 23:28:56  259:0    18418    background       332.689
-// 23:28:56  259:0    60402    background       362.446
+// TIME      DEVICE   PAGES    REASON                   ms
+// 23:28:47  259:1    15791    WB_REASON_PERIODIC       0.005
+// 23:28:48  259:0    15792    WB_REASON_PERIODIC       0.004
+// 23:28:52  259:1    15784    WB_REASON_PERIODIC       0.003
+// 23:28:53  259:0    18682    WB_REASON_PERIODIC       0.003
+// 23:28:55  259:0    41970    WB_REASON_BACKGROUND     326.663
+// 23:28:56  259:0    18418    WB_REASON_BACKGROUND     332.689
+// 23:28:56  259:0    60402    WB_REASON_BACKGROUND     362.446
 // [...]
 //
 // By looking a the timestamps and latency, it can be seen that the system was
@@ -41,17 +41,7 @@
 BEGIN
 {
   printf("Tracing writeback... Hit Ctrl-C to end.\n");
-  printf("%-9s %-8s %-8s %-16s %s\n", "TIME", "DEVICE", "PAGES", "REASON", "ms");
-
-  // see /sys/kernel/debug/tracing/events/writeback/writeback_start/format
-  @reason[0] = "background";
-  @reason[1] = "vmscan";
-  @reason[2] = "sync";
-  @reason[3] = "periodic";
-  @reason[4] = "laptop_timer";
-  @reason[5] = "free_more_memory";
-  @reason[6] = "fs_free_space";
-  @reason[7] = "forker_thread";
+  printf("%-9s %-8s %-8s %-24s %s\n", "TIME", "DEVICE", "PAGES", "REASON", "ms");
 }
 
 tracepoint:writeback:writeback_start
@@ -68,12 +58,11 @@ tracepoint:writeback:writeback_written
   $lat = (nsecs - $s) / 1000;
 
   time("%H:%M:%S  ");
-  printf("%-8s %-8d %-16s %d.%03d\n", args.name, args.nr_pages & 0xffff,
-         @reason[args.reason & 0xffffffff], $lat / 1000, $lat % 1000);
+  printf("%-8s %-8d %-24s %d.%03d\n", args.name, args.nr_pages & 0xffff,
+         (enum wb_reason)args.reason, $lat / 1000, $lat % 1000);
 }
 
 END
 {
-  clear(@reason);
   clear(@start);
 }
