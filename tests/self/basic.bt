@@ -222,6 +222,19 @@ test:operator_precedence_4
   }
 }
 
+test:modulo_with_map_operands
+{
+  @modulo_with_map_operands_a = 4;
+  if ((@modulo_with_map_operands_a % 2) != 0) {
+    return 1;
+  }
+
+  @modulo_with_map_operands_b = 1;
+  if ((((uint64)10) % ((uint64)@modulo_with_map_operands_b)) != 0) {
+    return 1;
+  }
+}
+
 test:unroll
 {
   $a = 1;

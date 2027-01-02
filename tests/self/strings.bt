@@ -187,3 +187,39 @@ test:variable_address_with_string
   }
 }
 
+test:string_compare_with_prefix
+{
+  $a = "hello";
+
+  if ($a == "") {
+    return 1;
+  }
+  if ($a == "hell") {
+    return 1;
+  }
+  if ($a != "hello") {
+    return 1;
+  }
+}
+
+test:strncmp_with_prefix
+{
+  if (strncmp("hello", "hell", 5) == 0) {
+    return 1;
+  }
+  if (strncmp("one", "one ", 4) != 1) {
+    return 1;
+  }
+}
+
+test:large_string_cast
+{
+  let $a = (string[1024])"hi";
+  if ($a != "hi") {
+    return 1;
+  }
+  if (sizeof($a) != 1024) {
+    return 1;
+  }
+}
+
