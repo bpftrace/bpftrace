@@ -67,6 +67,47 @@ def parse_macro_name(line: str) -> Optional[str]:
 
     return None
 
+def add_example_from_test(reference: str) -> str:
+    test_suite, separator, test_name = reference.partition(":")
+    if not separator or not test_suite or not test_name:
+        raise ValueError(f"Invalid example reference: {reference}")
+
+    with open(f"tests/runtime/{test_suite}", encoding="utf-8") as file:
+        tests = file.read().split("\n\n")
+
+    matches = [test for test in tests
+               if re.search(rf"^NAME[ \t]+{re.escape(test_name)}[ \t]*$", test, re.M)]
+    if len(matches) != 1:
+        raise ValueError(f"Expected one test named '{reference}', found {len(matches)}")
+
+    fields = {"PROG": [], "EXPECT": []}
+    field = ""
+    for line in matches[0].splitlines():
+        if line.startswith("#"):
+            continue
+
+        # Continuation lines are indented by the length of PROG or EXPECT plus one space.
+        indent = len(field) + 1
+        if field in fields and line[:indent].isspace():
+            # Remove the alignment indentation before appending the line.
+            fields[field][-1] += "\n" + line[indent:]
+            continue
+
+        parts = line.strip().split(maxsplit=1)
+        field = parts[0] if parts else ""
+        if field in fields:
+            fields[field].append(parts[1] if len(parts) > 1 else "")
+
+    if len(fields["PROG"]) != 1 or not fields["PROG"][0]:
+        raise ValueError(f"Example '{reference}' must have a PROG directive")
+
+    example = f"```bpftrace\n{fields['PROG'][0]}\n"
+    output = "\n".join(fields["EXPECT"]).splitlines()
+    if output:
+        example += f"// Prints: {output[0]}\n"
+        example += "".join(f"// {line}\n" for line in output[1:])
+    return example + "```\n"
+
 def read_file_lines(file_path: str) -> Optional[list[Helper]]:
     helpers: list[Helper] = []
     try:
@@ -101,6 +142,8 @@ def read_file_lines(file_path: str) -> Optional[list[Helper]]:
                         parsed_function_name = parse_function_name_string(line_content)
                         if parsed_function_name:
                             current.name = parsed_function_name
+                    elif line_content == ":example" or line_content.startswith(":example "):
+                        current.description += add_example_from_test(line_content[len(":example"):].strip())
                     elif current.summary and (
                         line_content or current.description
                     ):

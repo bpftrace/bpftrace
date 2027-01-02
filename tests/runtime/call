@@ -70,7 +70,7 @@ PROG begin { printf("%5s %04x", "ba", 2); }
 EXPECT    ba 0002
 
 NAME errorf
-PROG begin { errorf("Something bad with args: %d, %s", 10, "arg2"); }
+PROG BEGIN { errorf("Something bad with args: %d, %s", 10, "arg2"); }
 EXPECT stdin:1:9-62: ERROR: Something bad with args: 10, arg2
 
 # Just a quick smoke test to show that errorf works
@@ -86,7 +86,7 @@ EXPECT stdin:1:50-55: ERROR: expanded from
 EXPECT macro bad() { errorf("Something bad"); } begin { bad(); }
 
 NAME warnf
-PROG begin { warnf("Something kinda bad with args: %d, %s", 10, "arg2"); }
+PROG BEGIN { warnf("Something kinda bad with args: %d, %s", 10, "arg2"); }
 EXPECT stdin:1:9-67: WARNING: Something kinda bad with args: 10, arg2
 
 NAME warnf with no warnings
@@ -296,10 +296,13 @@ EXPECT do_nanosleep
 ARCH s390x
 AFTER ./testprogs/syscall nanosleep 1e8
 
-NAME ksym
-PROG kprobe:do_nanosleep { printf("%s\n", ksym(reg("pc"))); exit();}
+NAME ksym portable
+PROG kprobe:do_nanosleep
+     {
+       printf("%s\n", ksym(reg("pc")));
+       exit();
+     }
 EXPECT do_nanosleep
-ARCH aarch64|armv7l
 AFTER ./testprogs/syscall nanosleep 1e8
 
 NAME ksym
