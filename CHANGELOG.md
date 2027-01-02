@@ -9,6 +9,8 @@ and this project adheres to
 ## Unreleased
 
 #### Breaking Changes
+- `comptime` now consumes the full expression in all contexts. Parenthesize the
+  `comptime` expression to limit its scope, e.g. `(comptime 1) + pid`.
 #### Added
 - stdlib: Add `has_field` to check if a struct or record has a field, e.g. `has_field(struct task_struct, mm)`.
   - [#5556](https://github.com/bpftrace/bpftrace/pull/5556)

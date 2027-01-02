@@ -206,7 +206,10 @@ if comptime (kfunc_exist("bpf_iter_task_vma_new")) {
 
 Here bpftrace will remove the branch containing the call to the kfunc `bpf_iter_task_vma_new` if it doesn't exist on the system, which prevents an error.
 
-You can also use it in normal expressions e.g. `$a = comptime (1 + 2);` becomes `$a = 3;`.
+You can also use it in normal expressions e.g. `$a = comptime 1 + 2;` becomes `$a = 3;`.
+`comptime` consumes the full expression, including binary and conditional operators.
+To limit compile-time evaluation to part of an expression, parenthesize the
+`comptime` expression itself, e.g. `$a = (comptime 1 + 2) + pid;`.
 
 Note: if the expression following `comptime` cannot be evaluated at compile time then an error is issued e.g.
 

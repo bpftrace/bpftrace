@@ -103,7 +103,7 @@ Unary      = "++" Unary | "--" Unary | "&" Unary
 Postfix    = Primary ("." field | "->" field | "[" expr "]" | "++" | "--")*
 Primary    = "(" ParenExpr ")"
            | "if" ...
-           | "comptime" Unary
+           | "comptime" Expression
            | "{" Block "}"
            | Call | Builtin | Identifier
            | "@" MapWithKeys | "$" Variable | Integer | String
