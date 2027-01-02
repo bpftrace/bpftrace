@@ -552,6 +552,19 @@ void sort_by_key(
   }
 }
 
+template <typename T>
+void sort_by_value_type(
+    std::vector<std::pair<OpaqueValue, OpaqueValue>> &values_by_key,
+    bool is_signed)
+{
+  std::ranges::sort(values_by_key, [&](auto &a, auto &b) {
+    if (is_signed)
+      return util::reduce_value<T>(a.second) < util::reduce_value<T>(b.second);
+    using U = std::make_unsigned_t<T>;
+    return util::reduce_value<U>(a.second) < util::reduce_value<U>(b.second);
+  });
+}
+
 static output::Value::TimeSeries build_time_series(
     BPFtrace &bpftrace,
     const std::map<uint64_t, output::Primitive> &values,
@@ -720,13 +733,15 @@ Result<output::Value> format(BPFtrace &bpftrace,
   bool stats = false;
   if (value_type.IsCountTy() || value_type.IsSumTy() || value_type.IsIntTy()) {
     bool is_signed = value_type.IsSigned();
-    std::ranges::sort(*values_by_key, [&](auto &a, auto &b) {
-      if (is_signed)
-        return util::reduce_value<int64_t>(a.second) <
-               util::reduce_value<int64_t>(b.second);
-      return util::reduce_value<uint64_t>(a.second) <
-             util::reduce_value<uint64_t>(b.second);
-    });
+    if (value_type.GetSize() == 4) {
+      sort_by_value_type<int32_t>(*values_by_key, is_signed);
+    } else if (value_type.GetSize() == 2) {
+      sort_by_value_type<int16_t>(*values_by_key, is_signed);
+    } else if (value_type.GetSize() == 1) {
+      sort_by_value_type<int8_t>(*values_by_key, is_signed);
+    } else {
+      sort_by_value_type<int64_t>(*values_by_key, is_signed);
+    }
   } else if (value_type.IsMinTy() || value_type.IsMaxTy()) {
     std::ranges::sort(*values_by_key, [&](auto &a, auto &b) {
       return util::min_max_value<uint64_t>(a.second, value_type.IsMaxTy()) <
