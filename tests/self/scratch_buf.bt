@@ -76,3 +76,19 @@ test:map_key_scratch_buf
   }
 }
 
+// The iterator state has to stay on the BPF stack, even with a limit of 0
+// iter_task() needs kernel 6.7+, without the check this whole file fails to load on older kernels
+test:iter_task_state_stays_on_stack
+{
+  if comptime kfunc_exist("bpf_iter_task_new") {
+    $n = 0;
+    for $t : iter_task() {
+      $n++;
+    }
+
+    if ($n <= 1) {
+      return 1;
+    }
+  }
+}
+

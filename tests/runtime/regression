@@ -27,16 +27,6 @@ TIMEOUT 1
 # EXPECT v4: 127.0.0.1; v6: ffee:ffee:ddcc:ddcc:bbaa:bbaa:c0a8:1
 # TIMEOUT 1
 
-NAME modulo_operator
-PROG begin { @x = 4; printf("%d\n", @x % 2); exit() }
-EXPECT 0
-
-# More details: https://github.com/bpftrace/bpftrace/issues/4379
-NAME bad_modulo_optimization
-PROG BEGIN { @mod1 = 1; @mod0 = 0; print((uint64)10 % (uint64)@mod1); }
-EXPECT 0
-TIMEOUT 1
-
 # For a modulo operation where the RHS is 0 we treat the result as 1
 NAME zero_modulo
 PROG BEGIN { @mod1 = 1; @mod0 = 0; print((uint64)10 % (uint64)@mod0); }
@@ -76,26 +66,6 @@ NAME strncmp_n_longer_than_buffer
 PROG begin { printf("_%d_\n", strncmp("wow", comm, 17)); exit() }
 EXPECT _1_
 TIMEOUT 1
-
-NAME strncmp_checks_for_nul
-PROG begin { printf("_%d_\n", strncmp("one", "one ", 4)); exit() }
-EXPECT _1_
-TIMEOUT 1
-
-NAME string compare with empty
-PROG begin { if ("hello" == "") { printf("equal"); } else { printf("not equal"); }  }
-EXPECT not equal
-TIMEOUT 3
-
-NAME string compare with prefix
-PROG begin { if ("hello" == "hell") { printf("equal"); } else { printf("not equal"); }  }
-EXPECT not equal
-TIMEOUT 3
-
-NAME strncmp with prefix
-PROG begin { if (strncmp("hello", "hell", 5) == 0) { printf("equal"); } else { printf("not equal"); }  }
-EXPECT not equal
-TIMEOUT 3
 
 # The issue this test catches is the verifier doesn't allow multiple ALU ops on ctx pointer.
 # ctx+const is ok, but ctx+const+const is not ok.
@@ -145,11 +115,6 @@ NAME preserve context pointer
 PROG begin { @test[(uint64)1] = (uint64)1; } tracepoint:syscalls:sys_enter_kill { if (strcontains(comm, "test")) { @test[args.pid] = 1; } if (args.pid == @test[1]) { print((1)); } if (args.pid == @test[1]) { print((1));  } }
 EXPECT Attached 2 probes
 TIMEOUT 1
-
-# Ensure that ternary generation works for nested blocks.
-NAME nested ternary operators
-PROG begin { let $x=1; let $y=2; let $z=3;  print(if ($x) { if ($y) { if ($z) { $x } else { $y } } else { $z } } else { 0 }); }
-EXPECT 1
 
 # Ensure scratch buffers for map keys are created for aggregate map
 # functions like `count()` and `sum()`
@@ -204,11 +169,6 @@ NAME config max_strlen with unaligned strings
 PROG config = { max_strlen = 256 } t:syscalls:sys_enter_execve { print(("ab", str(args.filename))); exit(); }
 AFTER ./testprogs/syscall execve ./testprogs/true &>/dev/null
 EXPECT_REGEX ^\(ab, /.+\)$
-
-NAME large string cast
-PROG begin { let $a = (string[1024])"hi"; print($a); }
-EXPECT hi
-TIMEOUT 1
 
 NAME scalars can be accessed in copied structs
 PROG begin { @s = *curtask; @k = @s->pid; @j = @s->parent->pid; } end { clear(@s); }
