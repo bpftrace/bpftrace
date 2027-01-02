@@ -1,5 +1,6 @@
 #include <bpf/bpf.h>
 #include <cassert>
+#include <unordered_set>
 
 #include "arch/arch.h"
 #include "ast/passes/ap_probe_expansion.h"
@@ -22,6 +23,7 @@ public:
   }
 
   using Visitor<FieldAnalyser>::visit;
+  void visit(Program &program);
   void visit(Identifier &identifier);
   void visit(Builtin &builtin);
   void visit(Map &map);
@@ -29,7 +31,7 @@ public:
   void visit(FieldAccess &acc);
   void visit(ArrayAccess &arr);
   void visit(MapAccess &acc);
-  void visit(Typeof &typeof);
+  void visit(ParsedType &type);
   void visit(AssignMapStatement &assignment);
   void visit(AssignVarStatement &assignment);
   void visit(Unop &unop);
@@ -39,7 +41,7 @@ public:
 
 private:
   void resolve_fields(SizedType &type);
-  void resolve_type(const ParsedType &type);
+  std::unordered_set<std::string> type_names_;
 
   ProbeType probe_type_;
   std::string attach_func_;
@@ -54,9 +56,19 @@ private:
 
 } // namespace
 
+void FieldAnalyser::visit(Program &program)
+{
+  for (const auto *decl : program.type_decls) {
+    type_names_.insert(decl->name);
+  }
+  Visitor<FieldAnalyser>::visit(program);
+}
+
 void FieldAnalyser::visit(Identifier &identifier)
 {
-  bpftrace_.btf_set_.insert(identifier.ident);
+  if (!type_names_.contains(identifier.ident)) {
+    bpftrace_.btf_set_.insert(identifier.ident);
+  }
 }
 
 void FieldAnalyser::visit(Builtin &builtin)
@@ -176,15 +188,6 @@ void FieldAnalyser::visit(MapAccess &acc)
   visit(acc.map); // Leaves sized_type_ as value type.
 }
 
-void FieldAnalyser::visit(Typeof &typeof)
-{
-  if (auto *const *type = std::get_if<ParsedType *>(&typeof.record)) {
-    resolve_type(**type);
-  } else {
-    visit(typeof.record);
-  }
-}
-
 void FieldAnalyser::visit(AssignMapStatement &assignment)
 {
   visit(assignment.map_access);
@@ -222,13 +225,13 @@ void FieldAnalyser::resolve_fields(SizedType &type)
     bpftrace_.btf_->resolve_fields(type);
 }
 
-void FieldAnalyser::resolve_type(const ParsedType &type)
+void FieldAnalyser::visit(ParsedType &type)
 {
   sized_type_ = CreateNone();
 
   const auto &base = type.base_type();
   if (base.kind == ParsedType::Kind::Identifier &&
-      ident_to_builtin_type(base.name))
+      (ident_to_builtin_type(base.name) || type_names_.contains(base.name)))
     return;
   if (base.kind == ParsedType::Kind::Enum) {
     bpftrace_.btf_set_.insert(base.type_name());

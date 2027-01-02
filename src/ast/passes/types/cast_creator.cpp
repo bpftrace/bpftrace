@@ -138,55 +138,50 @@ std::optional<SizedType> try_record_cast(ASTContext &ctx,
     return try_record_cast(ctx, block_expr->expr, expr_type, target_type);
   }
 
-  if (!exp.is<Variable>() && !exp.is<FieldAccess>() && !exp.is<MapAccess>() &&
-      !exp.is<Record>() && !exp.is<TupleAccess>() && !exp.is<Unop>()) {
-    LOG(BUG) << "Unexpected expression kind: try_record_cast";
+  if (expr_type.GetFieldCount() != target_type.GetFieldCount()) {
+    return std::nullopt;
   }
 
-  std::unordered_map<size_t, std::pair<NamedArgument *, SizedType>>
-      named_arg_map;
-
-  for (size_t i = 0; i < expr_type.GetFields().size(); ++i) {
-    const auto &target_field = target_type.GetField(i);
-    const auto &expr_field_ty = expr_type.GetField(target_field.name).type;
-    const auto &target_field_ty = target_field.type;
-    Expression elem;
-    if (auto *record_literal = exp.as<Record>()) {
-      auto field_idx = expr_type.GetFieldIdx(target_field.name);
-      elem = clone(ctx,
-                   record_literal->elems.at(field_idx)->expr.loc(),
-                   record_literal->elems.at(field_idx)->expr);
-    } else {
-      elem = ctx.make_node<FieldAccess>(Location(exp.loc()),
-                                        clone(ctx, exp.loc(), exp),
-                                        target_field.name);
-    }
-    auto cast_type = try_expression_cast(
-        ctx, elem, expr_field_ty, target_field_ty);
-    if (!cast_type) {
-      return std::nullopt;
-    }
-    auto *named_arg = ctx.make_node<NamedArgument>(Location(exp.loc()),
-                                                   target_field.name,
-                                                   std::move(elem));
-    named_arg_map[expr_type.GetFieldIdx(target_field.name)] = { named_arg,
-                                                                *cast_type };
+  auto *literal = exp.as<Record>();
+  StatementList stmts;
+  Expression source = exp;
+  if (!literal && !exp.is<Variable>()) {
+    // Read the whole record once, including any side effects in a map key.
+    auto *var = ctx.make_node<Variable>(exp.loc(),
+                                        "$:record" +
+                                            std::to_string(ctx.node_count()));
+    stmts.emplace_back(ctx.make_node<AssignVarStatement>(
+        exp.loc(), ctx.make_node<VarDeclStatement>(exp.loc(), var), exp));
+    source = var;
   }
 
-  // Keep the ordering for the current type to maintain evaluation order
-  NamedArgumentList named_args = {};
+  NamedArgumentList args;
   std::vector<SizedType> elements;
   std::vector<std::string_view> names;
   for (size_t i = 0; i < expr_type.GetFields().size(); ++i) {
-    named_args.emplace_back(named_arg_map[i].first);
-    names.emplace_back(named_arg_map[i].first->name);
-    elements.emplace_back(named_arg_map[i].second);
+    const auto &field = expr_type.GetField(i);
+    if (!target_type.HasField(field.name)) {
+      return std::nullopt;
+    }
+    Expression elem =
+        literal ? literal->elems.at(i)->expr
+                : Expression(ctx.make_node<FieldAccess>(
+                      exp.loc(), clone(ctx, exp.loc(), source), field.name));
+    auto type = try_expression_cast(
+        ctx, elem, field.type, target_type.GetField(field.name).type);
+    if (!type) {
+      return std::nullopt;
+    }
+    args.push_back(ctx.make_node<NamedArgument>(exp.loc(), field.name, elem));
+    names.push_back(field.name);
+    elements.push_back(*type);
   }
 
   auto record_type = CreateRecord(Struct::CreateRecord(elements, names));
-
-  exp = ctx.make_node<Record>(Location(exp.loc()), std::move(named_args));
-
+  exp = ctx.make_node<Record>(exp.loc(), std::move(args));
+  if (!stmts.empty()) {
+    exp = ctx.make_node<BlockExpr>(exp.loc(), std::move(stmts), exp);
+  }
   return record_type;
 }
 
@@ -285,8 +280,8 @@ static std::optional<SizedType> try_expression_cast(
                                clone(ctx, expr.loc(), expr));
 
     return target_type;
-  } else if (target_type.IsBufferTy()) {
-    // TODO: make it ok to cast buffer types to larger buffer types
+  } else if (target_type.IsBufferTy() &&
+             expr_type.GetSize() <= target_type.GetSize()) {
     return target_type;
   }
 

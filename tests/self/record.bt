@@ -3,6 +3,104 @@ config = {
 }
 
 
+type Request = struct {
+  device: Device,
+  bytes: uint64,
+};
+
+type Device = struct {
+  name: string[8],
+  id: uint32,
+};
+
+test:named_record_layout
+{
+  let $request : Request = (bytes=1024, device=((id=8, name="sda")));
+  if (sizeof(Request) != 24 || sizeof($request.device) != 12) {
+    return 1;
+  }
+  if ($request.device.id != 8 ||
+      $request.device.name != "sda" || $request.bytes != 1024) {
+    return 2;
+  }
+  if ((!has_field(Request, device.name)) || has_field(Request, device.major)) {
+    return 3;
+  }
+  if (offsetof(Request, device.id) != 8 || offsetof($request, bytes) != 16) {
+    return 4;
+  }
+}
+
+test:named_record_map
+{
+  let $device : Device = (id=7, name="loop0");
+  @requests[$device] = (device=$device, bytes=((uint64)4096));
+  let $request : Request = @requests[$device];
+  if ($request.bytes != 4096 || $request.device.id != 7) {
+    return 1;
+  }
+}
+
+test:named_record_evaluation_order
+{
+  $i = 0;
+  let $request : Request = (bytes=($i++), device=((id=($i++), name="sdb")));
+  if ($request.bytes != 0 || $request.device.id != 1 || $i != 2) {
+    return 1;
+  }
+
+  @device[0] = (id=8, name="sda");
+  @device[1] = (id=9, name="sdb");
+  $key = 0;
+  let $device : Device = @device[$key++];
+  if ($key != 1 || $device.id != 8 || $device.name != "sda") {
+    return 2;
+  }
+}
+
+type Packet = struct {
+  data: buffer[3],
+  tag: uint16,
+};
+
+test:named_record_conditional
+{
+  for $i : 0..2 {
+    let $packet : Packet = ($i == 0)
+    ? ((tag=10, data=buf("ab", 2)))
+    : ((data=buf("xyz", 3), tag=20));
+    if ($i == 0 && ($packet.tag != 10 || $packet.data != buf("ab", 2))) {
+      return 1;
+    }
+    if ($i == 1 && ($packet.tag != 20 || $packet.data != buf("xyz", 3))) {
+      return 2;
+    }
+  }
+}
+
+test:named_record_buffer_key
+{
+  let $packet : Packet = (data=buf("abc", 3), tag=7);
+  $packet = (data=buf("x", 1), tag=7);
+  @packets[$packet] = 1;
+  let $fresh : Packet = (data=buf("x", 1), tag=7);
+  if (!has_key(@packets, $fresh)) {
+    return 1;
+  }
+}
+
+test:named_record_zero_initialization
+{
+  let $device : Device;
+  if ($device.id != 0 || $device.name != "") {
+    return 1;
+  }
+  $device = (name="sdc", id=9);
+  if ($device.id != 9 || $device.name != "sdc") {
+    return 2;
+  }
+}
+
 test:record_field_access
 {
   $a = (a=1, b="hello");

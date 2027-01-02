@@ -577,9 +577,10 @@ SizedType CreateTuple(std::shared_ptr<Struct> &&tuple)
   return s;
 }
 
-SizedType CreateRecord(std::shared_ptr<Struct> &&record)
+SizedType CreateRecord(std::shared_ptr<Struct> &&record, std::string name)
 {
   auto s = SizedType(Type::record, record->size);
+  s.name_ = std::move(name);
   s.inner_struct_ = std::move(record);
   s.SetValueLocation(ValueLocation::bpf_memory);
   return s;
@@ -629,6 +630,8 @@ std::optional<SizedType> ident_to_builtin_type(const std::string &name)
     { "uavg_t", CreateAvg(false) },
     { "ustats_t", CreateStats(false) },
     { "timestamp", CreateTimestamp() },
+    { "kstack_t", CreateStack(true) },
+    { "ustack_t", CreateStack(false) },
     { "macaddr_t", CreateMacAddress() },
     { "cgroup_path_t", CreateCgroupPath() },
     // Sized types (without size parameter)
@@ -661,12 +664,12 @@ SizedType normalize_array_to_sized_type(SizedType type)
     if (elem.IsStringTy()) {
       return CreateString(size);
     }
-    if (elem.IsBufferTy()) {
-      return CreateBuffer(size);
-    }
     if (elem.IsInetTy()) {
       return CreateInet(size);
     }
+  }
+  if (elem.IsBufferTy() && elem.GetSize() == sizeof(AsyncEvent::Buf)) {
+    return CreateBuffer(size);
   }
   // Recurse into element type for nested pointer/array combinations.
   auto normalized = normalize_array_to_sized_type(elem);
@@ -738,7 +741,7 @@ static std::optional<SizedType> get_promoted_element(const SizedType &currentTy,
     return get_promoted_tuple(currentTy, newTy);
   } else if (currentTy.IsRecordTy()) {
     return get_promoted_record(currentTy, newTy);
-  } else if (currentTy.IsStringTy()) {
+  } else if (currentTy.IsStringTy() || currentTy.IsBufferTy()) {
     auto promoted = currentTy;
     promoted.SetSize(std::max(currentTy.GetSize(), newTy.GetSize()));
     return promoted;

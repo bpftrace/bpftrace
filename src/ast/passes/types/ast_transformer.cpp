@@ -220,7 +220,8 @@ std::optional<Expression> AstTransformer::visit(Call &call)
     SizedType c_type = type;
     size_t offset = 0;
     for (const auto &field : field_path->fields) {
-      if (!c_type.IsCTypeTy() || !c_type.HasField(field)) {
+      if ((!c_type.IsCTypeTy() && !c_type.IsRecordTy()) ||
+          !c_type.HasField(field)) {
         return std::nullopt;
       }
       const auto &f = c_type.GetField(field);

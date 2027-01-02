@@ -4,6 +4,9 @@
 
 #include "ast/passes/parse_passes.h"
 #include "ast/passes/resolve_imports.h"
+#include "ast/passes/types/pre_type_check.h"
+#include "ast/passes/types/type_resolver.h"
+#include "ast/passes/types/type_system.h"
 #include "mocks.h"
 #include "util/temp.h"
 #include "gmock/gmock-matchers.h"
@@ -118,6 +121,41 @@ TEST(Imports, stdlib_works)
   // Importing explicitly without any explicit file system paths should be the
   // same result as importing the standard library implicitly.
   test(R"(import "stdlib"; begin {})", {}, fn);
+}
+
+TEST_F(ImportTest, named_record_across_scripts)
+{
+  auto dir = TempDir::create();
+  ASSERT_TRUE(bool(dir));
+  ASSERT_TRUE(
+      create_file(*dir, "device.bt", "type Device = struct { id: uint32 };"));
+  ASSERT_TRUE(create_file(*dir, "request.bt", R"(
+    import "device.bt";
+    type Request = struct { device: Device, bytes: uint64 };
+  )"));
+
+  auto bpftrace = get_mock_bpftrace();
+  ast::ASTContext ast("stdin", R"(
+    import "request.bt";
+    import "device.bt";
+    begin {
+      let $request: Request = (device=(id=7), bytes=512);
+      print($request.device.id);
+    }
+  )");
+  ast::TypeMetadata types;
+  auto result = ast::PassManager()
+                    .put(ast)
+                    .put<BPFtrace>(*bpftrace)
+                    .put(get_mock_function_info())
+                    .put(types)
+                    .add(ast::AllParsePasses({}, { dir->path() }))
+                    .add(ast::CreatePreTypeCheckPass())
+                    .add(ast::CreateTypeResolverPass())
+                    .run();
+  std::stringstream diagnostics;
+  ast.diagnostics().emit(diagnostics);
+  EXPECT_TRUE(result && ast.diagnostics().ok()) << diagnostics.str();
 }
 
 TEST_F(ImportTest, stdlib_implicit_rules)

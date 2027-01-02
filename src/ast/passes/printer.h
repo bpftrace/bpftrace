@@ -84,6 +84,7 @@ public:
   Buffer visit(Typeof &typeof);
   Buffer visit(Comptime &comptime);
   Buffer visit(MapDeclStatement &decl);
+  Buffer visit(TypeDecl &decl);
   Buffer visit(Map &map);
   Buffer visit(MapAddr &map_addr);
   Buffer visit(Binop &binop);

@@ -52,6 +52,20 @@ void test(const std::string &input, bool ok = true)
 
 class field_analyser_btf : public test_btf {};
 
+TEST_F(field_analyser_btf, named_record_fields)
+{
+  auto bpftrace = get_mock_bpftrace();
+  test(*bpftrace, R"(
+    type Request = struct { owner: Owner, task: struct Foo1*, };
+    type Owner = struct { name: string[16] };
+    kprobe:sys_read { let $r: Request; print(sizeof(Owner)); }
+  )");
+  EXPECT_TRUE(bpftrace->structs.Has("struct Foo1"));
+  EXPECT_FALSE(bpftrace->btf_set_.contains("Request"));
+  EXPECT_FALSE(bpftrace->btf_set_.contains("Owner"));
+  EXPECT_FALSE(bpftrace->btf_set_.contains("string"));
+}
+
 TEST_F(field_analyser_btf, btf_types)
 {
   auto bpftrace = get_mock_bpftrace();

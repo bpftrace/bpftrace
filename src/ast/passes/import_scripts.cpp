@@ -23,6 +23,9 @@ static void import_ast(ASTContext &ast, Node &node, const ASTContext &other)
     for (const auto &stmt : other.root->c_statements) {
       ast.root->c_statements.push_back(clone(ast, node.loc, stmt));
     }
+    for (const auto &decl : other.root->type_decls) {
+      ast.root->type_decls.push_back(clone(ast, node.loc, decl));
+    }
     for (const auto &decl : other.root->map_decls) {
       ast.root->map_decls.push_back(clone(ast, node.loc, decl));
     }

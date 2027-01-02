@@ -17,3 +17,7 @@ NAME record evaluation order
 PROG begin { $a = (foo={ printf("hello"); 1 }, bar={ printf("world"); 2 }); $a = (bar={ printf("hello"); 1 }, foo={ printf("world\n"); 2 }); print($a) }
 EXPECT helloworldhelloworld
 EXPECT { .foo = 2, .bar = 1 }
+
+NAME named record printing
+PROG type Request = struct { device: string[8], bytes: uint64 }; begin { let $r: Request = (bytes=4096, device="sda"); @requests[1] = $r; }
+EXPECT @requests[1]: { .device = sda, .bytes = 4096 }

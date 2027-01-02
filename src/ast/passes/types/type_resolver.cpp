@@ -30,7 +30,10 @@
 #include <algorithm>
 #include <arpa/inet.h>
 #include <functional>
+#include <limits>
+#include <map>
 #include <queue>
+#include <set>
 
 namespace bpftrace::ast {
 
@@ -315,6 +318,7 @@ public:
   void visit(PositionalParameter &param);
   void visit(PositionalParameterCount &param);
   void visit(Probe &probe);
+  void visit(Program &program);
   void visit(Record &record);
   void visit(String &str);
   void visit(Tuple &tuple);
@@ -347,6 +351,9 @@ private:
   const MacroRegistry &macro_registry_;
   TypeResolver &resolver_;
   const LockedNodes locked_nodes_;
+  std::map<std::string, TypeDecl *> type_decls_;
+  std::map<TypeDecl *, std::optional<SizedType>> record_types_;
+  std::set<TypeDecl *> resolving_types_;
   std::unordered_map<Node *, std::unordered_map<std::string, SizedType>>
       variables_;
   std::unordered_set<std::string> map_value_names_;
@@ -392,6 +399,7 @@ private:
     return it->second;
   }
 
+  std::optional<SizedType> resolve_type_decl(TypeDecl &decl, Node &reference);
   std::optional<SizedType> resolve_parsed_type(ParsedType *type, Node &node);
   bool resolve_external_type(SizedType &type, Node &node);
   void resolve_btf_function(Call &call);
@@ -620,25 +628,23 @@ bool TypeRuleCollector::check_offsetof_type(Call &call,
                                             SizedType c_type,
                                             Probe *probe)
 {
-  // Check if all sub-fields are present.
-  resolve_fields(c_type, probe);
   for (const auto &field : field_path.fields) {
-    if (!c_type.IsCTypeTy()) {
-      call.addError() << "'" << c_type << "' " << "is not a C type.";
-      return false;
-    } else if (!bpftrace_.structs.Has(c_type.GetName())) {
-      call.addError() << "'" << c_type.GetName() << "' does not exist.";
+    if (c_type.IsCTypeTy()) {
+      if (!bpftrace_.structs.Has(c_type.GetName())) {
+        call.addError() << "'" << c_type.GetName() << "' does not exist.";
+        return false;
+      }
+      resolve_fields(c_type, probe);
+    } else if (!c_type.IsRecordTy()) {
+      call.addError() << "Cannot take a field offset in '" << c_type << "'";
       return false;
     }
     if (!c_type.HasField(field)) {
-      call.addError() << "'" << c_type.GetName() << "' "
-                      << "has no field named " << "'" << field << "'";
+      call.addError() << "'" << c_type << "' has no field named '" << field
+                      << "'";
       return false;
-    } else {
-      // Get next sub-field
-      const auto &f = c_type.GetField(field);
-      c_type = f.type;
     }
+    c_type = c_type.GetField(field).type;
   }
   return true;
 }
@@ -1782,6 +1788,15 @@ void TypeRuleCollector::visit(For &f)
 
 void TypeRuleCollector::visit(Identifier &identifier)
 {
+  if (introspection_level_ > 0) {
+    if (auto it = type_decls_.find(identifier.ident); it != type_decls_.end()) {
+      if (auto type = resolve_type_decl(*it->second, identifier)) {
+        resolver_.set_type(&identifier, *type);
+      }
+      return;
+    }
+  }
+
   SizedType ident_type = CreateNone();
   if (c_definitions_.enums.contains(identifier.ident)) {
     const auto &enum_name = std::get<1>(c_definitions_.enums[identifier.ident]);
@@ -2426,6 +2441,106 @@ void TypeRuleCollector::visit(VariableAddr &var_addr)
   });
 }
 
+void TypeRuleCollector::visit(Program &program)
+{
+  for (auto *decl : program.type_decls) {
+    if (ident_to_builtin_type(decl->name) ||
+        bpftrace_.structs.Has(decl->name) ||
+        !type_decls_.emplace(decl->name, decl).second) {
+      decl->addError() << "Type '" << decl->name << "' is already defined";
+    }
+  }
+  for (auto *decl : program.type_decls) {
+    resolve_type_decl(*decl, *decl);
+  }
+  Visitor<TypeRuleCollector>::visit(program);
+}
+
+// Struct stores bytes in an int and SizedType stores bits in a size_t.
+constexpr size_t max_record_size = std::min<size_t>(
+    std::numeric_limits<int>::max(),
+    std::numeric_limits<size_t>::max() / 8);
+
+static bool field_size_fits(const ParsedType &parsed, const SizedType &type)
+{
+  if (type.GetSize() > max_record_size) {
+    return false;
+  }
+  if (parsed.kind == ParsedType::Kind::Pointer) {
+    return field_size_fits(*parsed.inner, type.GetPointeeTy());
+  }
+  if (parsed.kind != ParsedType::Kind::Array) {
+    return true;
+  }
+  if (parsed.array_size > max_record_size) {
+    return false;
+  }
+  if (!type.IsArrayTy()) {
+    return true; // A sized string, buffer or inet.
+  }
+  const auto &element = type.GetElementTy();
+  return field_size_fits(*parsed.inner, element) &&
+         (element.GetSize() == 0 ||
+          parsed.array_size <= max_record_size / element.GetSize());
+}
+
+std::optional<SizedType> TypeRuleCollector::resolve_type_decl(TypeDecl &decl,
+                                                              Node &reference)
+{
+  if (auto it = record_types_.find(&decl); it != record_types_.end()) {
+    return it->second;
+  }
+  if (!resolving_types_.insert(&decl).second) {
+    reference.addError() << "Recursive definition of type '" << decl.name
+                         << "'";
+    return std::nullopt;
+  }
+
+  std::vector<SizedType> types;
+  std::vector<std::string_view> names;
+  for (const auto &field : decl.fields) {
+    auto type = resolve_parsed_type(field.type, *field.type);
+    if (!type)
+      continue;
+    if (type->IsStringTy() &&
+        field.type->kind == ParsedType::Kind::Identifier) {
+      *type = CreateString(bpftrace_.config_->max_strlen);
+    }
+    if (!field_size_fits(*field.type, *type)) {
+      field.type->addError() << "Field '" << field.name << "' of type '"
+                             << decl.name << "' is too large";
+      continue;
+    }
+    auto element = *type;
+    while (element.IsArrayTy()) {
+      element = element.GetElementTy();
+    }
+    if (type->GetSize() == 0 || element.NeedsPercpuMap()) {
+      field.type->addError() << "Field '" << field.name << "' of type '"
+                             << decl.name << "' cannot have type " << *type;
+      continue;
+    }
+    if (type->IsCTypeTy() || type->IsArrayTy()) {
+      type->SetValueLocation(ValueLocation::bpf_memory);
+    }
+    names.push_back(field.name);
+    types.push_back(*type);
+  }
+
+  resolving_types_.erase(&decl);
+  std::optional<SizedType> result;
+  if (types.size() == decl.fields.size()) {
+    auto layout = Struct::CreateRecord(types, names, max_record_size);
+    if (layout) {
+      result = CreateRecord(std::move(layout), decl.name);
+    } else {
+      decl.addError() << "Record type '" << decl.name << "' is too large";
+    }
+  }
+  record_types_.emplace(&decl, result);
+  return result;
+}
+
 std::optional<SizedType> TypeRuleCollector::resolve_parsed_type(
     ParsedType *type,
     Node &node)
@@ -2434,7 +2549,8 @@ std::optional<SizedType> TypeRuleCollector::resolve_parsed_type(
     return std::nullopt;
   }
 
-  auto sized_type = parsed_type_to_sized_type(*type);
+  auto sized_type = parsed_type_to_sized_type(*type,
+                                              bpftrace_.config_->stack_mode);
   // N.B. Only certain SizedTypes might need additional external resolution,
   // e.g. structs, typedefs, etc.
   if (!resolve_external_type(sized_type, node)) {
@@ -2466,6 +2582,13 @@ bool TypeRuleCollector::resolve_external_type(SizedType &type, Node &node)
   }
 
   if (type.IsCTypeTy() && !type.GetStruct()) {
+    if (auto it = type_decls_.find(type.GetName()); it != type_decls_.end()) {
+      auto record = resolve_type_decl(*it->second, node);
+      if (!record)
+        return false;
+      type = *record;
+      return true;
+    }
     auto struct_type = bpftrace_.structs.Lookup(type.GetName()).lock();
     if (struct_type) {
       type = CreateCStruct(type.GetName(), struct_type);

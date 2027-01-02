@@ -387,6 +387,52 @@ TEST(Parser, shebang)
        Program().WithHeader("#!/usr/bin/env bpftrace\n"));
 }
 
+TEST(Parser, named_record_declaration)
+{
+  const std::string output = R"(type Request = struct {
+  size: uint64,
+  task: struct task_struct*,
+  name: string[16],
+};
+)";
+  test_format("type Request=struct{size:uint64,task:struct task_struct *,"
+              "name:string[16]};",
+              output);
+  test_format(output, output);
+}
+
+TEST(Parser, named_record_comments)
+{
+  const std::string input = R"(// Collected at entry.
+type Request = struct {
+  // Size in bytes.
+  bytes: uint64,
+  // Device name.
+  device: string[16],
+};
+)";
+  test_format(input, input);
+}
+
+TEST(Parser, named_record_invalid_syntax)
+{
+  for (const auto *input : {
+           "type Request = struct {};",
+           "type Request = struct { bytes uint64 };",
+           "type Request = struct { bytes: };",
+           "type Request = struct { bytes: uint64 size: int8 };",
+           "type Request = struct { bytes: uint64; };",
+           "type Request = struct { bytes: uint64, bytes: int32 };",
+           "type Request = struct { bytes: uint64 }",
+           "type Request = union { bytes: uint64 };",
+           "type struct = struct { bytes: uint64 };",
+           "type typeof = struct { bytes: uint64 };",
+       }) {
+    SCOPED_TRACE(input);
+    test_parse_failure(input, {});
+  }
+}
+
 TEST(Parser, comments_preserved)
 {
   const std::string input = R"(#!/usr/bin/env bpftrace

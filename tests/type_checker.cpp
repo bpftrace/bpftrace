@@ -3583,7 +3583,7 @@ TEST_F(TypeCheckerTest, call_offsetof)
   test("struct Foo { struct Bar { int a; } *bar; } \
               begin { @x = offsetof(struct Foo, bar.a); }",
        Error{ R"(
-stdin:1:71-98: ERROR: 'struct Bar *' is not a C type.
+stdin:1:71-98: ERROR: Cannot take a field offset in 'struct Bar *'
 struct Foo { struct Bar { int a; } *bar; }               begin { @x = offsetof(struct Foo, bar.a); }
                                                                       ~~~~~~~~~~~~~~~~~~~~~~~~~~~
 )" });
@@ -5099,6 +5099,209 @@ begin { @x[1] = hist(10); $y = (a=1, b=@x[1]); }
   // Different field names should cause error
   test(R"(begin { $t = (a=1, b=2); $t = (a=3, c=4); })", Error{});
   test(R"(begin { $t = (a=1, b=2); $t = (x=3, y=4); })", Error{});
+}
+
+TEST_F(TypeCheckerTest, named_record_layout)
+{
+  auto result = test(R"(
+    type Request = struct { bytes: uint64, name: string[16], };
+    begin { let $r: Request = (name="sda", bytes=4096); }
+  )");
+  ASSERT_TRUE(result.ast.diagnostics().ok());
+  const auto *assignment = result.ast.root->probes.at(0)
+                               ->block->stmts.at(0)
+                               .as<ast::AssignVarStatement>();
+  ASSERT_NE(assignment, nullptr);
+  const auto &type = result.type_map.type(assignment->var());
+  ASSERT_TRUE(type.IsRecordTy());
+  ASSERT_EQ(type.GetFieldCount(), 2);
+  EXPECT_EQ(type.GetField(0).name, "bytes");
+  EXPECT_EQ(type.GetField(0).type, CreateUInt64());
+  EXPECT_EQ(type.GetField(1).name, "name");
+  EXPECT_EQ(type.GetField(1).type, CreateString(16));
+  EXPECT_EQ(type.GetField(1).offset, 8);
+  EXPECT_EQ(type.GetSize(), 24);
+}
+
+TEST_F(TypeCheckerTest, named_record_structural_assignment)
+{
+  test(R"(
+    type Device = struct { id: uint32, name: string[8] };
+    type Target = struct { name: string[8], id: uint32 };
+    begin {
+      let $device: Device = (id=7, name="loop0");
+      let $target: Target = $device;
+      print($target.id);
+    }
+  )");
+}
+
+TEST_F(TypeCheckerTest, named_record_forward_reference)
+{
+  test(R"(
+    type Request = struct { device: Device, origin: struct Origin*, };
+    begin { let $r: Request; print($r.device.id); print(sizeof(Request)); }
+    type Device = struct { id: uint32 };
+  )",
+       Error{ "Cannot resolve unknown type \"struct Origin\"" });
+  test(R"(
+    struct Origin { int id; }
+    type Request = struct { device: Device, origin: struct Origin*, };
+    begin { let $r: Request; print($r.device.id); print(sizeof(Request)); }
+    type Device = struct { id: uint32 };
+  )");
+}
+
+TEST_F(TypeCheckerTest, named_record_builtin_field_names)
+{
+  test(R"(
+    type Task = struct { pid: uint32, tid: uint32 };
+    kprobe:f { let $task: Task = (pid=pid, tid=tid); print($task.pid); }
+  )");
+}
+
+TEST_F(TypeCheckerTest, named_record_field_types)
+{
+  test(R"(
+    type Stacks = struct { kernel: kstack_t, user: ustack_t, };
+    kprobe:f { let $s: Stacks = (kernel=kstack(), user=ustack()); }
+  )");
+  test(R"(
+    type Name = struct { text: string };
+    begin { let $name: Name = (text="ok"); print($name.text); }
+  )");
+  test(R"(
+    type Entry = struct { id: uint32 };
+    type Table = struct { entries: Entry[4], current: Entry*, };
+    begin { let $table: Table; print($table.entries[1].id); }
+  )");
+}
+
+TEST_F(TypeCheckerTest, named_record_duplicates)
+{
+  test(R"(
+    type Entry = struct { id: uint32 };
+    type Entry = struct { name: string };
+    begin { print(1); }
+  )",
+       Error{ "Type 'Entry' is already defined" });
+  test(R"(
+    type uint64 = struct { id: uint32 };
+    begin { print(1); }
+  )",
+       Error{ "Type 'uint64' is already defined" });
+}
+
+TEST_F(TypeCheckerTest, named_record_cycles)
+{
+  test(R"(
+    type Entry = struct { parent: Entry };
+    begin { print(1); }
+  )",
+       Error{ "Recursive definition of type 'Entry'" });
+  test(R"(
+    type A = struct { items: B[2] };
+    type B = struct { item: A };
+    begin { print(1); }
+  )",
+       Error{ "Recursive definition of type 'A'" });
+  test(R"(
+    type List = struct { next: List* };
+    begin { print(1); }
+  )",
+       Error{ "Recursive definition of type 'List'" });
+}
+
+TEST_F(TypeCheckerTest, named_record_invalid_field)
+{
+  for (const auto *field :
+       { "void", "string[0]", "uint64[]", "count_t", "sum_t[2]" }) {
+    SCOPED_TRACE(field);
+    test(std::string("type Entry = struct { item: ") + field +
+             " }; begin { print(0); }",
+         Error{ "Field 'item' of type 'Entry' cannot have type" });
+  }
+}
+
+TEST_F(TypeCheckerTest, named_record_pointer_annotation)
+{
+  test(R"(
+    type Entry = struct { id: uint64 };
+    begin {
+      let $entry: Entry* = (void*)0;
+      let $holder: Entry** = (void*)0;
+      print(sizeof(*$entry));
+      print(sizeof(**$holder));
+    }
+  )");
+}
+
+TEST_F(TypeCheckerTest, named_record_buffer_capacity)
+{
+  test(R"(
+    type Packet = struct { bytes: buffer[4] };
+    begin { let $p: Packet = (bytes=buf((uint8*)0, 4)); }
+  )");
+  test(R"(
+    type Packet = struct { bytes: buffer[4] };
+    begin { let $p: Packet = (bytes=buf((uint8*)0, 8)); }
+  )",
+       Error{ "Type mismatch for $p" });
+}
+
+TEST_F(TypeCheckerTest, named_record_offsets)
+{
+  test(R"(
+    struct Header { int kind; long id; }
+    type Packet = struct { tag: uint8, header: struct Header };
+    begin { print(offsetof(Packet, header.id)); }
+  )");
+  test(R"(
+    type Packet = struct { length: uint64 };
+    begin { print(offsetof(Packet, size)); }
+  )",
+       Error{ "has no field named 'size'" });
+}
+
+TEST_F(TypeCheckerTest, named_record_field_size_limits)
+{
+  auto bpftrace = get_mock_bpftrace();
+  bpftrace->config_->max_strlen = 64;
+  test(R"(
+    type Packet = struct { payload: string[65] };
+    begin { print(1); }
+  )",
+       Mock{ *bpftrace },
+       Error{ "String type is too long" });
+  test(R"(
+    type Packet = struct { data: uint64[4294967296] };
+    begin { print(1); }
+  )",
+       Error{ "Field 'data' of type 'Packet' is too large" });
+  test(R"(
+    type Packet = struct { data: uint64[65536][65536] };
+    begin { print(1); }
+  )",
+       Error{ "Field 'data' of type 'Packet' is too large" });
+  test(R"(
+    type Packet = struct { data: uint8[2147483647], tag: uint64 };
+    begin { print(1); }
+  )",
+       Error{ "is too large" });
+}
+
+TEST_F(TypeCheckerTest, named_record_incompatible_initializer)
+{
+  for (const auto *value : { "(id=1)",
+                             "(id=1, name=\"ok\", extra=2)",
+                             "(id=1, other=\"ok\")",
+                             "(id=1, name=42)",
+                             "(id=1, name=\"too long\")" }) {
+    SCOPED_TRACE(value);
+    test(std::string("type Entry = struct { id: uint64, name: string[4] };") +
+             " begin { let $e: Entry = " + value + "; }",
+         Error{ "Type mismatch for $e" });
+  }
 }
 
 TEST_F(TypeCheckerTest, record_field_access)
