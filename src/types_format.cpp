@@ -260,18 +260,15 @@ Result<output::Primitive> format(BPFtrace &bpftrace,
             return util::reduce_value<uint64_t>(value) / div;
           case 32:
             if (sign)
-              return static_cast<int64_t>(
-                  util::reduce_value<int32_t>(value) / static_cast<int32_t>(div));
+              return util::reduce_value<int32_t>(value) / static_cast<int64_t>(div);
             return static_cast<uint64_t>(util::reduce_value<uint32_t>(value) / div);
           case 16:
             if (sign)
-              return
-                  static_cast<int64_t>(util::reduce_value<int16_t>(value) / static_cast<int16_t>(div));
+              return util::reduce_value<int16_t>(value) / static_cast<int64_t>(div);
             return static_cast<uint64_t>(util::reduce_value<uint16_t>(value) / div);
           case 8:
             if (sign)
-              return
-                  static_cast<int64_t>(util::reduce_value<int8_t>(value) / static_cast<int8_t>(div));
+              return util::reduce_value<int8_t>(value) / static_cast<int64_t>(div);
             return static_cast<uint64_t>(util::reduce_value<uint8_t>(value) / div);
           default:
             // This type cannot be handled.
