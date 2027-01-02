@@ -3399,6 +3399,7 @@ bool Parser::is_builtin(std::string_view name)
     "__builtin_func",
     "__builtin_is_big_endian",
     "__builtin_is_literal",
+    "__builtin_kernel_version",
     "__builtin_kfunc_allowed",
     "__builtin_kfunc_exist",
     "__builtin_ncpus",

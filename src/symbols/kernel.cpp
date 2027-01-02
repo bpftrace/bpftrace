@@ -1,9 +1,11 @@
 #include <algorithm>
+#include <array>
 #include <bcc/bcc_elf.h>
 #include <bcc/bcc_syms.h>
 #include <bpf/bpf.h>
 #include <bpf/btf.h>
 #include <bpf/libbpf.h>
+#include <charconv>
 #include <cstring>
 #include <elf.h>
 #include <fcntl.h>
@@ -85,15 +87,48 @@ static uint32_t kernel_version_from_vdso()
   return code;
 }
 
+std::optional<KernelVersion> parse_kernel_release(std::string_view release)
+{
+  std::array<uint64_t, 3> parts = {};
+  const char *pos = release.data();
+  const char *end = release.data() + release.size();
+  size_t count = 0;
+  while (count < parts.size()) {
+    auto [next, ec] = std::from_chars(pos, end, parts.at(count));
+    if (ec != std::errc()) {
+      break;
+    }
+    ++count;
+    pos = next;
+    if (pos == end || *pos != '.') {
+      break;
+    }
+    ++pos;
+  }
+  if (count == 0) {
+    return std::nullopt;
+  }
+  return KernelVersion{ .major = parts[0],
+                        .minor = parts[1],
+                        .patch = parts[2] };
+}
+
+std::optional<KernelVersion> running_kernel_version()
+{
+  struct utsname utsname = {};
+  if (uname(&utsname) < 0) {
+    return std::nullopt;
+  }
+  return parse_kernel_release(utsname.release);
+}
+
 static uint32_t kernel_version_from_uts()
 {
-  struct utsname utsname;
-  if (uname(&utsname) < 0)
+  auto version = running_kernel_version();
+  if (!version) {
     return 0;
-  unsigned x, y, z;
-  if (sscanf(utsname.release, "%u.%u.%u", &x, &y, &z) != 3)
-    return 0;
-  return KERNEL_VERSION(x, y, z);
+  }
+  return KERNEL_VERSION(version->major, version->minor, version->patch);
 }
 
 static uint32_t kernel_version_from_khdr()
